@@ -25,7 +25,7 @@ cd ~/Minecraft3DS-O3DS-Patcher
 python3 run.py
 ```
 
-On Windows, use `py run.py` if `python3` is not available. The app requires Python 3.10+, Tkinter, and `ctrtool` for executable extraction.
+On Windows, use `py run.py` if `python3` is not available. The app requires Python 3.10+, Tkinter, Git, and `ctrtool` for executable extraction. At launch, it checks the GitHub `main` branch and runs a fast-forward-only `git pull` when the checkout is clean and behind. If local edits or divergent history are detected, it skips the pull to protect your changes; network/update failures do not prevent the app from opening.
 
 ## Patcher interface
 
@@ -39,7 +39,7 @@ Choose your own dumped USA base CIA and official USA update CIA, then press **St
 
 **Important:** Start currently performs preflight only. It does not generate a patch or a CIA yet. The exact USA Old-3DS executable profiles and community 1.10 compatibility changes still need to be implemented and tested. The app explicitly warns that there is nothing to install until patch generation is implemented.
 
-Requirements: Python 3.10+, Tkinter, and `ctrtool` on PATH or in `tools/`. For encrypted CIAs requiring a seed database, use the inspector directly with `--seeddb` for now.
+Requirements: Python 3.10+, Tkinter, Git, and `ctrtool` on PATH or in `tools/`. For encrypted CIAs requiring a seed database, use the inspector directly with `--seeddb` for now.
 
 ## Manual inspector
 
@@ -52,6 +52,7 @@ The inspector does not modify the CIA. Share JSON reports, not game files, when 
 
 ## Current contents
 - `patcher_gui.py` / `run.py`: terminal-inspired desktop interface and launcher.
+- `updater.py`: safe startup GitHub check and fast-forward-only pull.
 - `tools/ips_audit.py`: read-only IPS parser and overlap reporter.
 - `tools/inspect_cia.py`: CIA identity validation and optional local executable fingerprinting.
 - `tests/test_inspect_cia.py`: helper tests.
