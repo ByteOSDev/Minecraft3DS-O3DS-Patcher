@@ -34,7 +34,7 @@ RED = "#f07878"
 
 
 class PatcherApp:
-    def __init__(self, root: tk.Tk) -> None:
+    def __init__(self, root: tk.Tk, startup_message: str | None = None) -> None:
         self.root = root
         self.root.title("MC3DS / O3DS PATCHER")
         self.root.geometry("920x690")
@@ -111,6 +111,9 @@ class PatcherApp:
         self._log("MC3DS O3DS PATCHER / INITIAL DEVELOPMENT BUILD", "info")
         self._log("Choose your own dumped USA base CIA and official update CIA.")
         self._log("This build validates the pair and fingerprints code; patch generation is not ready.", "warn")
+        if startup_message:
+            tag = "good" if startup_message.startswith("GitHub check: already") or startup_message.startswith("Updated from GitHub") else "warn"
+            self._log(startup_message, tag)
 
         footer = ttk.Frame(outer)
         footer.pack(fill="x", pady=(14, 0))
@@ -238,9 +241,9 @@ class PatcherApp:
         self.root.after(100, self._poll_events)
 
 
-def main() -> None:
+def main(startup_message: str | None = None) -> None:
     root = tk.Tk()
-    PatcherApp(root)
+    PatcherApp(root, startup_message=startup_message)
     root.mainloop()
 
 
