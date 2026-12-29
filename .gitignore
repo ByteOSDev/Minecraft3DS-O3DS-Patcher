@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.cia
+*.3ds
+*.3dsx
+*.elf
+*.bin
