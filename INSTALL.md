@@ -18,14 +18,17 @@ git --version
 
 On Windows, use `py` in place of `python3` if that is how Python is installed.
 
-## 2. Clone the repository
+## 2. Clone the repository into your home directory
 
 Open Terminal (macOS/Linux) or PowerShell (Windows), then run:
 
 ```bash
+cd ~
 git clone https://github.com/ByteOSDev/Minecraft3DS-O3DS-Patcher.git
-cd Minecraft3DS-O3DS-Patcher
+cd ~/Minecraft3DS-O3DS-Patcher
 ```
+
+This places the project in your home folder (for example, `/Users/yourname/Minecraft3DS-O3DS-Patcher` on macOS or `/home/yourname/Minecraft3DS-O3DS-Patcher` on Linux).
 
 ## 3. Start the interface
 
