@@ -16,11 +16,12 @@ The official 1.9.19 update is the final official game version. The community 1.1
 
 ## Installation and quick start
 
-See [`INSTALL.md`](INSTALL.md) for complete setup instructions. Quick start:
+See [`INSTALL.md`](INSTALL.md) for complete setup instructions. Quick start (clones the project into your home directory):
 
 ```bash
+cd ~
 git clone https://github.com/ByteOSDev/Minecraft3DS-O3DS-Patcher.git
-cd Minecraft3DS-O3DS-Patcher
+cd ~/Minecraft3DS-O3DS-Patcher
 python3 run.py
 ```
 
