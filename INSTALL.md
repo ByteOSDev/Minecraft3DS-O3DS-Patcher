@@ -4,7 +4,7 @@ These instructions are for macOS, Linux, and Windows with Git and Python install
 
 ## 1. Install prerequisites
 
-- Git
+- Git (used for cloning and automatic startup updates)
 - Python 3.10 or newer
 - Tkinter (usually included with Python; Linux may require the `python3-tk` system package)
 - `ctrtool` for CIA executable extraction during preflight
@@ -44,7 +44,7 @@ Windows:
 py run.py
 ```
 
-The patcher window should open.
+The launcher checks GitHub's `main` branch first. If a newer commit exists and your checkout has no local edits, it runs `git pull --ff-only` and automatically restarts into the updated code. If you have local changes, the histories diverged, or GitHub cannot be reached, it skips the update and opens the installed version. Keep using `python3 run.py` (or `py run.py` on Windows) so the update check runs.
 
 ## 4. Select your CIA files
 
@@ -78,7 +78,8 @@ The USA Old-3DS patch profiles and community 1.10 compatibility work must be com
 ## Troubleshooting
 
 - **`No module named tkinter` on Linux:** install your distribution's Tkinter package (often named `python3-tk`), then run the command again.
-- **`ctrtool not found`:** install/build the Project_CTR `ctrtool` utility and put its executable on PATH or in the repository's `tools/` directory.
+- **`ctrtool not found`:** the update check does not install this separate dependency. Add your `ctrtool` executable to PATH or place it in the repository's `tools/` directory, then relaunch the patcher.
+- **Auto-update skipped:** confirm Git is installed, the computer is online, and the checkout is on the `main` branch. The updater deliberately skips dirty or diverged checkouts rather than overwriting local work.
 - **Window does not open on Linux:** make sure you're running a graphical desktop session with access to a display.
 - **CIA rejected:** verify that you selected the correct USA base title and USA official update, not a European release or another file.
 
