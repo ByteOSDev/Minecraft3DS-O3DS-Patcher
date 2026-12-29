@@ -257,6 +257,7 @@ class PatcherApp:
                     self._set_busy(False)
                     self._log(str(payload), "good")
                     self.state_label.configure(text="● READY", fg=GREEN)
+                    self.fix_ctrtool_button.configure(state="normal")
                     self.fix_ctrtool_button.pack_forget()
                     messagebox.showinfo("ctrtool installed", "ctrtool was installed into this project tools folder. Press START PREFLIGHT again.")
                 elif kind == "ctrtool_install_failed":
