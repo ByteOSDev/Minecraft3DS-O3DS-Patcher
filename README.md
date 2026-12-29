@@ -39,7 +39,7 @@ Choose your own dumped USA base CIA and official USA update CIA, then press **St
 
 **Important:** Start currently performs preflight only. It does not generate a patch or a CIA yet. The exact USA Old-3DS executable profiles and community 1.10 compatibility changes still need to be implemented and tested. The app explicitly warns that there is nothing to install until patch generation is implemented.
 
-Requirements: Python 3.10+, Tkinter, Git, and `ctrtool` on PATH or in `tools/`. For encrypted CIAs requiring a seed database, use the inspector directly with `--seeddb` for now.
+Requirements: Python 3.10+, Tkinter, and Git. If `ctrtool` is missing, the GUI reveals a **FIX CTRTOOL** button that downloads the official Project_CTR v1.3.0 release, verifies its SHA-256 checksum, and installs it into this checkout's `tools/` folder. Supported automatic downloads: Apple Silicon/Intel macOS, x86_64 Linux, and Windows x64/x86. For other platforms, install `ctrtool` manually. For encrypted CIAs requiring a seed database, use the inspector directly with `--seeddb` for now.
 
 ## Manual inspector
 
@@ -53,6 +53,7 @@ The inspector does not modify the CIA. Share JSON reports, not game files, when 
 ## Current contents
 - `patcher_gui.py` / `run.py`: terminal-inspired desktop interface and launcher.
 - `updater.py`: safe startup GitHub check and fast-forward-only pull.
+- `ctrtool_installer.py`: checksum-verified installer for official Project_CTR ctrtool binaries.
 - `tools/ips_audit.py`: read-only IPS parser and overlap reporter.
 - `tools/inspect_cia.py`: CIA identity validation and optional local executable fingerprinting.
 - `tests/test_inspect_cia.py`: helper tests.
