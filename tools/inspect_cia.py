@@ -138,7 +138,7 @@ def extract_exefs(cia: Path, tools_dir: Path, seeddb: Path | None) -> dict:
         code = exefs / "code.bin"
         if not code.is_file():
             raise RuntimeError("ctrtool did not produce ExeFS/code.bin")
-        product = re.search(r"Product code:\\s*(KTR-[PU]-BD3[A-Z])", result.stdout)
+        product = re.search(r"Product code:\s*(KTR-[PU]-BD3[A-Z])", result.stdout)
         return {
             "product_code": product.group(1) if product else None,
             "code_bin_size": code.stat().st_size,
