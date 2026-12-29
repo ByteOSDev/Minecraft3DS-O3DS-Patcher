@@ -1,0 +1,20 @@
+{
+  "file": "/Users/alisonrinder/Downloads/Update - Minecraft - New Nintendo 3DS Edition.piratelegit.cia",
+  "file_size": 568030208,
+  "title_id": "0004000E001B8700",
+  "title_version": 9408,
+  "region": "USA",
+  "content_type": "update",
+  "recognition": "known-title-id",
+  "compatible_luma_title_id": "00040000001B8700",
+  "content_offset": 14656,
+  "content_size": 568000512,
+  "executable": {
+    "product_code": "KTR-U-BD3E",
+    "code_bin_size": 9674752,
+    "code_bin_sha256": "7e58f876a531428b484a4a71bdca364413ce86c6bb63250ca375605e41f260f0",
+    "exheader_size": 2048,
+    "exheader_sha256": "1d498c0f17d789641ce53fdf779e99f52a126b8c81731cb54693758fbf9482ce",
+    "ctrtool_output_tail": "AD45F9BA344EE36F043424B780623DCBD51EAD688311A89F7\nSection name:           icon\nSection offset:         0x004b7600\nSection size:           0x000036c0\nSection hash: (GOOD)    FF156583A012C962475909B01DADEC5C356AFA634A36F4C80A19BC4817B15972\n\nIVFC:\nHeader:                 IVFC\nId:                     00010000\nMaster hash size:       0x00000120\nHeader size:            0x0000005c\n\nLevel 0: (GOOD)\n Offset:            0x00000000 (Actual: 0x21325000)\n Size:              0x000084e0\n BlockSizeLog2:     0x0000000c (BlockSize: 0x00001000)\n\nLevel 1: (GOOD)\n Offset:            0x00009000 (Actual: 0x2132e000)\n Size:              0x00426480\n BlockSizeLog2:     0x0000000c (BlockSize: 0x00001000)\n\nLevel 2: (GOOD)\n Offset:            0x00430000 (Actual: 0x00001000)\n Size:              0x21323ec8\n BlockSizeLog2:     0x0000000c (BlockSize: 0x00001000)\n\nRomFS:\nHeader size:            0x00000028\nDirHashBucket offset:   0x00000028\nDirHashBucket size:     0x00000994\nDirEntryTable offset:   0x000009bc\nDirEntryTable size:     0x00005a70\nFileHashBucket offset:  0x0000642c\nFileHashBucket size:    0x000100ac\nFileEntryTable offset:  0x000164d8\nFileEntryTable size:    0x0012296c\nData offset:            0x00138e50\n"
+  }
+}

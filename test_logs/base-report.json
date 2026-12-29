@@ -1,0 +1,20 @@
+{
+  "file": "/Users/alisonrinder/Downloads/Minecraft - New Nintendo 3DS Edition.cia",
+  "file_size": 489538560,
+  "title_id": "00040000001B8700",
+  "title_version": 0,
+  "region": "USA",
+  "content_type": "base",
+  "recognition": "known-title-id",
+  "compatible_luma_title_id": "00040000001B8700",
+  "content_offset": 14656,
+  "content_size": 489508864,
+  "executable": {
+    "product_code": "KTR-P-BD3E",
+    "code_bin_size": 6774784,
+    "code_bin_sha256": "a4e5972ee52adfc316606f6edba7d19228eba0fe9e828d9584acc752c876650b",
+    "exheader_size": 2048,
+    "exheader_sha256": "2d58a0b35c924a38f97061974c83c12cd17df2699c65c7c4c6244c77f5cd28f8",
+    "ctrtool_output_tail": "08526BB5A128CD7782B7EA98C88D4FD13099BCED9B841B1F1\nSection name:           icon\nSection offset:         0x00383800\nSection size:           0x000036c0\nSection hash: (GOOD)    0365A29AB9780EDA57903C63576890D933540B01C5D9274C28F97A5462426F02\n\nIVFC:\nHeader:                 IVFC\nId:                     00010000\nMaster hash size:       0x00000100\nHeader size:            0x0000005c\n\nLevel 0: (GOOD)\n Offset:            0x00000000 (Actual: 0x1caad000)\n Size:              0x000072c0\n BlockSizeLog2:     0x0000000c (BlockSize: 0x00001000)\n\nLevel 1: (GOOD)\n Offset:            0x00008000 (Actual: 0x1cab5000)\n Size:              0x00395580\n BlockSizeLog2:     0x0000000c (BlockSize: 0x00001000)\n\nLevel 2: (GOOD)\n Offset:            0x0039e000 (Actual: 0x00001000)\n Size:              0x1caab198\n BlockSizeLog2:     0x0000000c (BlockSize: 0x00001000)\n\nRomFS:\nHeader size:            0x00000028\nDirHashBucket offset:   0x00000028\nDirHashBucket size:     0x000002cc\nDirEntryTable offset:   0x000002f4\nDirEntryTable size:     0x000019a4\nFileHashBucket offset:  0x00001c98\nFileHashBucket size:    0x00005a1c\nFileEntryTable offset:  0x000076b4\nFileEntryTable size:    0x0006381c\nData offset:            0x0006aed0\n"
+  }
+}
