@@ -43,6 +43,7 @@ class PatcherApp:
         self.update_path = tk.StringVar()
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.busy = False
+        self.startup_message = startup_message
         self._style()
         self._build()
         self.root.after(100, self._poll_events)
@@ -89,6 +90,9 @@ class PatcherApp:
         self.start_button.pack(side="left")
         ttk.Label(actions, text="Select both USA CIA files to begin.",
                   style="Muted.TLabel").pack(side="left", padx=14)
+        self.fix_ctrtool_button = ttk.Button(actions, text="FIX CTRTOOL", command=self._fix_ctrtool)
+        self.fix_ctrtool_button.pack(side="right")
+        self.fix_ctrtool_button.pack_forget()
 
         status = ttk.Frame(outer, style="Panel.TFrame", padding=18)
         status.pack(fill="both", expand=True)
@@ -111,9 +115,9 @@ class PatcherApp:
         self._log("MC3DS O3DS PATCHER / INITIAL DEVELOPMENT BUILD", "info")
         self._log("Choose your own dumped USA base CIA and official update CIA.")
         self._log("This build validates the pair and fingerprints code; patch generation is not ready.", "warn")
-        if startup_message:
-            tag = "good" if startup_message.startswith("GitHub check: already") or startup_message.startswith("Updated from GitHub") else "warn"
-            self._log(startup_message, tag)
+        if self.startup_message:
+            tag = "good" if self.startup_message.startswith("GitHub check: already") or self.startup_message.startswith("Updated from GitHub") else "warn"
+            self._log(self.startup_message, tag)
 
         footer = ttk.Frame(outer)
         footer.pack(fill="x", pady=(14, 0))
@@ -201,7 +205,11 @@ class PatcherApp:
                 self.events.put(("log", f"{label.upper()} accepted • title version {report['title_version']} • "
                                         f"code SHA-256 {report['executable']['code_bin_sha256']}", "good"))
             except Exception as exc:
-                self.events.put(("failed", f"{label.upper()} inspection failed: {exc}"))
+                error_text = str(exc)
+                if "ctrtool not found" in error_text.lower():
+                    self.events.put(("missing_ctrtool", f"{label.upper()} inspection needs ctrtool. Use FIX CTRTOOL to install the official tool automatically."))
+                else:
+                    self.events.put(("failed", f"{label.upper()} inspection failed: {error_text}"))
                 return
 
         if results["base"]["region"] != "USA" or results["update"]["region"] != "USA":
@@ -217,6 +225,22 @@ class PatcherApp:
         self.events.put(("complete", "Both USA CIA files passed metadata and executable extraction checks. "
                                      "Patch generation is not available in this development build."))
 
+    def _fix_ctrtool(self) -> None:
+        if self.busy:
+            return
+        self._set_busy(True)
+        self.fix_ctrtool_button.configure(state="disabled")
+        self._log("Downloading the official Project_CTR ctrtool release…", "info")
+        threading.Thread(target=self._install_ctrtool_worker, daemon=True).start()
+
+    def _install_ctrtool_worker(self) -> None:
+        try:
+            from ctrtool_installer import install_ctrtool
+            installed = install_ctrtool(TOOLS)
+            self.events.put(("ctrtool_installed", f"Installed and checksum-verified: {installed}"))
+        except Exception as exc:
+            self.events.put(("ctrtool_install_failed", f"ctrtool installation failed: {exc}"))
+
     def _poll_events(self) -> None:
         try:
             while True:
@@ -224,6 +248,22 @@ class PatcherApp:
                 kind, payload, *rest = event
                 if kind == "log":
                     self._log(str(payload), rest[0] if rest else "normal")
+                elif kind == "missing_ctrtool":
+                    self._set_busy(False)
+                    self._log(str(payload), "warn")
+                    self.state_label.configure(text="● DEPENDENCY MISSING", fg=AMBER)
+                    self.fix_ctrtool_button.pack(side="right")
+                elif kind == "ctrtool_installed":
+                    self._set_busy(False)
+                    self._log(str(payload), "good")
+                    self.state_label.configure(text="● READY", fg=GREEN)
+                    self.fix_ctrtool_button.pack_forget()
+                    messagebox.showinfo("ctrtool installed", "ctrtool was installed into this project tools folder. Press START PREFLIGHT again.")
+                elif kind == "ctrtool_install_failed":
+                    self._set_busy(False)
+                    self._log(str(payload), "bad")
+                    self.state_label.configure(text="● INSTALL FAILED", fg=RED)
+                    self.fix_ctrtool_button.configure(state="normal")
                 elif kind == "failed":
                     self._set_busy(False)
                     self._log(str(payload), "bad")
