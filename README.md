@@ -4,30 +4,38 @@ A local patching and diagnostics toolkit for Minecraft: New Nintendo 3DS Edition
 
 ## Goals
 - Support the North American base game.
-- Develop support for the North American community 1.10 update.
+- Support the North American official 1.9.19 update.
+- Add compatibility for the community 1.10 update.
 - Detect unsupported executable revisions before producing patches.
 
-## Status
+## Current status
 
-**Early development — USA 1.10 patch generation is not implemented yet.**
+**Development build — no working USA patch output yet.** The USA update path previously crashed with the experimental merged IPS. This project does not reuse that file as a patch.
 
-The known-good test configuration used the original Old-3DS bootstrap `code.ips` with the community ROMFS. Replacing it with the community-modified IPS caused a loader crash. The experimental concatenated IPS also crashed. The experimental file is retained as diagnostic evidence only.
+The official 1.9.19 update is the final official game version. The community 1.10 update is built on top of that version; it is not a replacement for the official update. Install/update the game to 1.9.19 first, then apply the community 1.10 content. Starting with an older base-only install and adding only the community 1.10 files is not a supported way to obtain all 1.9.19 content.
 
-The upstream Old-3DS patcher documents European base/update support. USA update support requires its own executable analysis and revision-specific patch definitions.
+## First development tool: inspect your own CIA
 
-## Contents
-- `evidence/from-3DSML/`: exact copies of the four diagnostic files previously in `ByteOSDev/3DSML/temp/`.
-- `tools/ips_audit.py`: read-only IPS parser and overlap reporter.
-- `docs/STATUS.md`: findings and requirements for USA update support.
-
-## Run the inspector
-
-Python 3.10+; no dependencies:
+Python 3.10+:
 
 ```bash
-python3 tools/ips_audit.py evidence/from-3DSML/code.ips evidence/from-3DSML/code_patch.ips evidence/from-3DSML/combined_code.ips
+python3 tools/inspect_cia.py "/path/to/your/Minecraft.cia"
 ```
 
-It does not merge or apply patches. Non-overlapping IPS records do not prove compatibility.
+To extract the executable temporarily and calculate its hash, use your local `ctrtool` utility:
 
-Use only game files dumped from your own console. Do not distribute game CIAs, decrypted executables, or copyrighted game assets. Keep clean backups and test on a recoverable setup.
+```bash
+python3 tools/inspect_cia.py "/path/to/your/Minecraft.cia" --extract --tools-dir ./tools
+```
+
+For an encrypted CIA that needs a seed database, add `--seeddb "/path/to/seeddb.bin"`. The tool writes no game content and does not modify the CIA. Share the JSON report (not the CIA) when asking for profile support.
+
+## Current contents
+- `evidence/from-3DSML/`: exact copies of the four diagnostic files formerly in `ByteOSDev/3DSML/temp/`.
+- `tools/ips_audit.py`: read-only IPS parser and overlap reporter.
+- `tools/inspect_cia.py`: CIA identity validation and optional local executable fingerprinting.
+- `tests/test_inspect_cia.py`: helper tests.
+- `docs/STATUS.md`: compatibility findings and development requirements.
+
+## Safety and integrity
+The patcher will only write output when an exact supported executable profile is matched. Non-overlapping IPS records do not prove compatibility. Use only game files dumped from your own console; do not distribute game CIAs, decrypted executables, or copyrighted game assets. Keep clean backups and test on a recoverable setup.
