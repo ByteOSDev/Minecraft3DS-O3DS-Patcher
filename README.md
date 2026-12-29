@@ -14,6 +14,18 @@ A local patching and diagnostics toolkit for Minecraft: New Nintendo 3DS Edition
 
 The official 1.9.19 update is the final official game version. The community 1.10 update is built on top of that version; it is not a replacement for the official update. Install/update the game to 1.9.19 first, then apply the community 1.10 content. Starting with an older base-only install and adding only the community 1.10 files is not a supported way to obtain all 1.9.19 content.
 
+## Installation and quick start
+
+See [`INSTALL.md`](INSTALL.md) for complete setup instructions. Quick start:
+
+```bash
+git clone https://github.com/ByteOSDev/Minecraft3DS-O3DS-Patcher.git
+cd Minecraft3DS-O3DS-Patcher
+python3 run.py
+```
+
+On Windows, use `py run.py` if `python3` is not available. The app requires Python 3.10+, Tkinter, and `ctrtool` for executable extraction.
+
 ## Patcher interface
 
 The project now includes a terminal-inspired Python desktop interface with native file pickers:
