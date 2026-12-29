@@ -7,7 +7,7 @@ These instructions are for macOS, Linux, and Windows with Git and Python install
 - Git (used for cloning and automatic startup updates)
 - Python 3.10 or newer
 - Tkinter (usually included with Python; Linux may require the `python3-tk` system package)
-- `ctrtool` for CIA executable extraction during preflight
+- `ctrtool` for CIA executable extraction during preflight (optional initially; the GUI can install it on supported platforms)
 
 Check Python and Git:
 
@@ -52,7 +52,7 @@ The launcher checks GitHub's `main` branch first. If a newer commit exists and y
 2. Click **BROWSE** beside **OFFICIAL UPDATE CIA** and select your own dumped North American official update CIA.
 3. Click **START PREFLIGHT**.
 
-The file picker lets you navigate to wherever your CIA files are stored. The patcher checks the CIA title IDs and, if `ctrtool` is available, extracts the executable temporarily to calculate its fingerprint.
+The file picker lets you navigate to wherever your CIA files are stored. The patcher checks the CIA title IDs and uses `ctrtool` to extract the executable temporarily to calculate its fingerprint. If `ctrtool` is missing, the log displays a **FIX CTRTOOL** button. Click it to download the official Project_CTR v1.3.0 binary; the installer verifies the archive's SHA-256 checksum and places the executable in this project's `tools/` folder. No administrator password is required.
 
 ## 5. Find the reports
 
@@ -78,7 +78,7 @@ The USA Old-3DS patch profiles and community 1.10 compatibility work must be com
 ## Troubleshooting
 
 - **`No module named tkinter` on Linux:** install your distribution's Tkinter package (often named `python3-tk`), then run the command again.
-- **`ctrtool not found`:** the update check does not install this separate dependency. Add your `ctrtool` executable to PATH or place it in the repository's `tools/` directory, then relaunch the patcher.
+- **`ctrtool not found`:** click **FIX CTRTOOL** when it appears in the patcher. It installs the official binary into `tools/`. If your platform is not supported by the automatic installer, add a compatible `ctrtool` executable to PATH or `tools/` manually.
 - **Auto-update skipped:** confirm Git is installed, the computer is online, and the checkout is on the `main` branch. The updater deliberately skips dirty or diverged checkouts rather than overwriting local work.
 - **Window does not open on Linux:** make sure you're running a graphical desktop session with access to a display.
 - **CIA rejected:** verify that you selected the correct USA base title and USA official update, not a European release or another file.
