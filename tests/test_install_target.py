@@ -31,5 +31,33 @@ class IsolatedInstallTargetTests(unittest.TestCase):
             ))
 
 
+    def test_retarget_base_exheader_identity(self):
+        import struct
+        header = bytearray(0x800)
+        struct.pack_into("<Q", header, 0x200, mod.SOURCE_BASE_TITLE_ID)
+        struct.pack_into("<Q", header, 0x1C8, mod.SOURCE_BASE_TITLE_ID)
+        result = mod.retarget_exheader(bytes(header))
+        self.assertEqual(struct.unpack_from("<Q", result, 0x200)[0], mod.TARGET_BASE_TITLE_ID)
+        self.assertEqual(struct.unpack_from("<Q", result, 0x1C8)[0], mod.TARGET_BASE_TITLE_ID)
+        self.assertEqual(struct.unpack_from("<Q", result, 0x230)[0], mod.TARGET_UNIQUE_ID)
+        self.assertEqual(struct.unpack_from("<Q", header, 0x200)[0], mod.SOURCE_BASE_TITLE_ID)
+
+    def test_retarget_update_exheader_identity(self):
+        import struct
+        header = bytearray(0x800)
+        struct.pack_into("<Q", header, 0x200, mod.SOURCE_BASE_TITLE_ID)
+        struct.pack_into("<Q", header, 0x1C8, mod.SOURCE_UPDATE_TITLE_ID)
+        result = mod.retarget_exheader(bytes(header), update=True)
+        self.assertEqual(struct.unpack_from("<Q", result, 0x200)[0], mod.TARGET_BASE_TITLE_ID)
+        self.assertEqual(struct.unpack_from("<Q", result, 0x1C8)[0], mod.TARGET_UPDATE_TITLE_ID)
+        self.assertEqual(struct.unpack_from("<Q", result, 0x230)[0], mod.TARGET_UNIQUE_ID)
+
+    def test_retarget_rejects_wrong_source_identity(self):
+        with self.assertRaisesRegex(ValueError, "Unexpected source ExHeader"):
+            mod.retarget_exheader(bytes(0x800))
+        with self.assertRaisesRegex(ValueError, "0x800-byte"):
+            mod.retarget_exheader(bytes(0x7FF))
+
+
 if __name__ == "__main__":
     unittest.main()
