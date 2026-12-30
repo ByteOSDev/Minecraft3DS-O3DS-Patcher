@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from merge_ips import apply_ips, encode_ips, merge_ips
 
 TARGET_TITLE_ID = "000400000F4D434F"
