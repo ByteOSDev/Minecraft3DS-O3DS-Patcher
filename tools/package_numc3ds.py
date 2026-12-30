@@ -51,6 +51,13 @@ def package(base_code: Path, compatibility_ips: Path, community_build: Path, out
     patched = apply_ips(original, writes)
     merged_patch = encode_ips(writes)
 
+    # Validate the exact serialized artifact before staging any package files.
+    serialized_writes = merge_ips([("merged package IPS", merged_patch)])
+    if serialized_writes != writes:
+        raise ValueError("Merged IPS serialization changed the merged byte writes")
+    if apply_ips(original, serialized_writes) != patched:
+        raise ValueError("Merged IPS does not reproduce the validated patched executable")
+
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="numc3ds-stage-", dir=output.parent) as temp_name:
         stage = Path(temp_name) / "package"
