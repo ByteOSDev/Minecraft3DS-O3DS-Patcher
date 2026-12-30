@@ -7,6 +7,7 @@ It deliberately does not generate or install a patch until a USA profile exists.
 from __future__ import annotations
 
 import json
+import os
 import queue
 import subprocess
 import sys
@@ -41,6 +42,7 @@ class PatcherApp:
         self.root.minsize(780, 600)
         self.base_path = tk.StringVar()
         self.update_path = tk.StringVar()
+        self.seeddb_path = tk.StringVar()
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.busy = False
         self.startup_message = startup_message
@@ -82,6 +84,7 @@ class PatcherApp:
         ttk.Label(files, text="01  INPUT FILES", style="Section.TLabel").pack(anchor="w", pady=(0, 14))
         self._file_row(files, "BASE GAME CIA", self.base_path, self._browse_base)
         self._file_row(files, "OFFICIAL UPDATE CIA", self.update_path, self._browse_update)
+        self._file_row(files, "SEED DATABASE (OPTIONAL)", self.seeddb_path, self._browse_seeddb)
 
         actions = ttk.Frame(outer)
         actions.pack(fill="x", pady=(0, 14))
@@ -90,6 +93,8 @@ class PatcherApp:
         self.start_button.pack(side="left")
         ttk.Label(actions, text="Select both USA CIA files to begin.",
                   style="Muted.TLabel").pack(side="left", padx=14)
+        self.open_reports_button = ttk.Button(actions, text="OPEN REPORTS", command=self._open_reports)
+        self.open_reports_button.pack(side="right", padx=(0, 8))
         self.fix_ctrtool_button = ttk.Button(actions, text="FIX CTRTOOL", command=self._fix_ctrtool)
         self.fix_ctrtool_button.pack(side="right")
         self.fix_ctrtool_button.pack_forget()
@@ -114,6 +119,7 @@ class PatcherApp:
         self.log.tag_configure("info", foreground=CYAN)
         self._log("MC3DS O3DS PATCHER / INITIAL DEVELOPMENT BUILD", "info")
         self._log("Choose your own dumped USA base CIA and official update CIA.")
+        self._log("An optional local seed database can be selected for encrypted inputs.")
         self._log("This build validates the pair and fingerprints code; patch generation is not ready.", "warn")
         if self.startup_message:
             tag = "good" if self.startup_message.startswith("GitHub check: already") or self.startup_message.startswith("Updated from GitHub") else "warn"
@@ -147,6 +153,26 @@ class PatcherApp:
 
     def _browse_update(self) -> None:
         self._browse(self.update_path, "Select USA Minecraft official update CIA")
+
+    def _browse_seeddb(self) -> None:
+        path = filedialog.askopenfilename(
+            title="Select seed database (optional)",
+            filetypes=[("Seed database", "*.dat *.bin"), ("All files", "*.*")]
+        )
+        if path:
+            self.seeddb_path.set(path)
+
+    def _open_reports(self) -> None:
+        OUTPUT.mkdir(parents=True, exist_ok=True)
+        try:
+            if sys.platform == "darwin":
+                subprocess.Popen(["open", str(OUTPUT)])
+            elif os.name == "nt":
+                os.startfile(str(OUTPUT))
+            else:
+                subprocess.Popen(["xdg-open", str(OUTPUT)])
+        except (OSError, subprocess.SubprocessError) as exc:
+            messagebox.showerror("Cannot open reports", str(exc))
 
     def _log(self, message: str, tag: str = "normal") -> None:
         self.log.insert("end", f"> {message}\n", tag)
@@ -191,6 +217,12 @@ class PatcherApp:
             report_path = OUTPUT / f"{label}-report.json"
             command = [sys.executable, str(INSPECTOR), str(path),
                        "--extract", "--tools-dir", str(TOOLS), "--json", str(report_path)]
+            seeddb = Path(self.seeddb_path.get()).expanduser() if self.seeddb_path.get().strip() else None
+            if seeddb is not None:
+                if not seeddb.is_file():
+                    self.events.put(("failed", f"Seed database does not exist: {seeddb}"))
+                    return
+                command.extend(["--seeddb", str(seeddb.resolve())])
             try:
                 run = subprocess.run(command, text=True, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, check=False)
