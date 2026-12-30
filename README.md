@@ -10,7 +10,7 @@ A local patching and diagnostics toolkit for Minecraft: New Nintendo 3DS Edition
 
 ## Current status
 
-**Development build — no installable USA CIA yet.** The first-run logs successfully fingerprinted the USA base and update executables. The USA Old-3DS compatibility profile and standalone CIA packaging are still being developed. The experimental merged IPS previously crashed and is not used.
+**Development build — no hardware-verified USA CIA yet.** The USA base profile and exact USA 1.9.19 update profile now pass their fixture and IPS round-trip checks. The NuMC3DS 1.10 source is pinned separately, and a conflict-checking LayeredFS packager is available. Separate-title CIA packaging and Original 3DS runtime testing remain outstanding. The experimental merged IPS previously crashed and is not used.
 
 ## Separate installation target
 
@@ -24,6 +24,8 @@ The intended output is a separate HOME Menu application:
 The original USA title IDs are only used to identify the input CIAs. The new build must not install as or write patches into retail title ID `00040000001B8700`. This isolates it from other patchers that target the retail title.
 
 `install_target.py` defines the dedicated identity and guarded ExHeader retargeting. `tools/build_cia.py` now packages locally patched components into a separate-title base or update CIA and checks the generated TMD, ticket, ExHeader, and extracted content hashes. See [`docs/CIA_BUILD.md`](docs/CIA_BUILD.md). The builder has not yet been validated against complete real USA CIA components or on an Original 3DS; the desktop GUI does not yet orchestrate the full build.
+
+The USA 1.9.19 update profile is pinned to an exact executable SHA-256 and uses the same structural/IPS checks as the fixture test. The USA 1.10 community integration is documented in [`docs/NUMC3DS_1_10.md`](docs/NUMC3DS_1_10.md); it uses the upstream NuMC3DS source as a pinned submodule in the companion `3DSMinecraft-USA` repository and rejects conflicting IPS writes.
 
 ## Installation and quick start
 
