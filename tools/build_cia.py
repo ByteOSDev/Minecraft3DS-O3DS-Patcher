@@ -100,11 +100,10 @@ def preserve_versions(path: Path, source: dict[str, int]) -> None:
 
 
 def make_rsf(kind: str, product: str, remaster_version: int) -> str:
-    header = (ROOT / "src" / "data" / "BootstrapData.h").read_text(encoding="utf-8")
-    match = re.search(r'R"MC3DS\((.*?)\)MC3DS"', header, re.S)
-    if not match:
-        raise RuntimeError("Could not load the project's validated makerom RSF template")
-    rsf = match.group(1)
+    template_path = ROOT / "tools" / "templates" / "old3ds.rsf"
+    if not template_path.is_file():
+        raise RuntimeError(f"Missing makerom RSF template: {template_path}")
+    rsf = template_path.read_text(encoding="utf-8")
     rsf = rsf.replace("@PRODUCT_CODE@", product)
     rsf = rsf.replace("@UNIQUE_ID@", f"0x{TARGET_UNIQUE_ID:06X}")
     rsf = rsf.replace("Title: Proteus", "Title: Minecraft Old 3DS Edition")
