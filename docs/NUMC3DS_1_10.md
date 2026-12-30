@@ -32,8 +32,8 @@ make PYTHON=.venv/bin/python BUILD_NUMBER=2333 BASE_CODE="/path/to/original-USA-
 On macOS with Homebrew GNU Make and FFmpeg 5:
 
 ```bash
-PATH="$(brew --prefix ffmpeg@5)/bin:$PATH" gmake -j2 \\
-  PYTHON=".venv/bin/python -I" BUILD_NUMBER=2333 \\
+PATH="$(brew --prefix ffmpeg@5)/bin:$PATH" gmake -j2 \
+  PYTHON=".venv/bin/python -I" BUILD_NUMBER=2333 \
   BASE_CODE="/path/to/original-USA-update/code.bin"
 ```
 
