@@ -23,7 +23,7 @@ The intended output is a separate HOME Menu application:
 
 The original USA title IDs are only used to identify the input CIAs. The new build must not install as or write patches into retail title ID `00040000001B8700`. This isolates it from other patchers that target the retail title.
 
-`install_target.py` currently defines and tests the dedicated identity and output path. A standalone CIA still needs coordinated NCCH/ExHeader/TMD/ticket identity rewriting and validation. **The current build does not yet create or install that CIA.** It must also check that the dedicated title ID is not already present on the console before installation.
+`install_target.py` defines the dedicated identity and guarded ExHeader retargeting. `tools/build_cia.py` now packages locally patched components into a separate-title base or update CIA and checks the generated TMD, ticket, ExHeader, and extracted content hashes. See [`docs/CIA_BUILD.md`](docs/CIA_BUILD.md). The builder has not yet been validated against complete real USA CIA components or on an Original 3DS; the desktop GUI does not yet orchestrate the full build.
 
 ## Installation and quick start
 
@@ -42,7 +42,7 @@ On Windows, use `py run.py` if `python3` is unavailable. The app requires Python
 
 Choose your own dumped USA base CIA and official USA update CIA, then press **Start Preflight**. The app validates title IDs, extracts executable fingerprints with local `ctrtool`, optionally accepts a local seed database for encrypted inputs, and writes reports to `build/reports/`. **OPEN REPORTS** opens that folder.
 
-**Start currently performs preflight only.** It does not generate a patch or CIA. The exact USA Old-3DS executable profile, compatibility changes, and separate-title CIA packaging still need implementation and hardware testing.
+**Start currently performs preflight only.** The separate-title CIA packaging stage exists as a standalone command-line tool, but the USA update profile and complete desktop-to-CIA workflow still need validation and hardware testing.
 
 If `ctrtool` is missing, the GUI reveals **FIX CTRTOOL**. It downloads the official Project_CTR v1.3.0 release, verifies its SHA-256 checksum, and installs it into this checkout's `tools/` folder.
 
