@@ -54,6 +54,13 @@ class PackageNuMCTests(unittest.TestCase):
             mod.package(self.base, self.compat, self.community, output)
         self.assertFalse(output.exists())
 
+    def test_rejects_empty_compatibility_patch(self):
+        self.compat.write_bytes(b"PATCHEOF")
+        output = self.root / "package"
+        with self.assertRaisesRegex(ValueError, "contains no byte writes"):
+            mod.package(self.base, self.compat, self.community, output)
+        self.assertFalse(output.exists())
+
     def test_refuses_existing_output(self):
         output = self.root / "package"
         output.mkdir()
