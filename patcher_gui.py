@@ -202,11 +202,16 @@ class PatcherApp:
         if not INSPECTOR.is_file():
             messagebox.showerror("Missing tool", f"Cannot find {INSPECTOR}")
             return
+        seeddb_text = self.seeddb_path.get().strip()
+        seeddb = Path(seeddb_text).expanduser().resolve() if seeddb_text else None
+        if seeddb is not None and not seeddb.is_file():
+            messagebox.showerror("Missing seed database", f"Seed database does not exist:\\n{seeddb}")
+            return
         self._set_busy(True)
         self._log("Starting local CIA inspection…", "info")
-        threading.Thread(target=self._worker, args=(base.resolve(), update.resolve()), daemon=True).start()
+        threading.Thread(target=self._worker, args=(base.resolve(), update.resolve(), seeddb), daemon=True).start()
 
-    def _worker(self, base: Path, update: Path) -> None:
+    def _worker(self, base: Path, update: Path, seeddb: Path | None = None) -> None:
         OUTPUT.mkdir(parents=True, exist_ok=True)
         results = {}
         for label, path, expected in (
@@ -217,12 +222,8 @@ class PatcherApp:
             report_path = OUTPUT / f"{label}-report.json"
             command = [sys.executable, str(INSPECTOR), str(path),
                        "--extract", "--tools-dir", str(TOOLS), "--json", str(report_path)]
-            seeddb = Path(self.seeddb_path.get()).expanduser() if self.seeddb_path.get().strip() else None
             if seeddb is not None:
-                if not seeddb.is_file():
-                    self.events.put(("failed", f"Seed database does not exist: {seeddb}"))
-                    return
-                command.extend(["--seeddb", str(seeddb.resolve())])
+                command.extend(["--seeddb", str(seeddb)])
             try:
                 run = subprocess.run(command, text=True, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, check=False)
