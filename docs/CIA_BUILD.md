@@ -68,4 +68,4 @@ Before publishing the output, the builder:
 
 ## Important status
 
-This packaging tool is implemented, but it is **not yet an end-to-end release builder**. The USA update profile is still under experimental fixture validation, the desktop GUI does not yet orchestrate component extraction and this builder, and a completed CIA still requires installation and launch testing on an Original 3DS. Do not install a build until those checks pass.
+This packaging tool is implemented, but it is **not yet an end-to-end release builder**. The USA base and exact USA 1.9.19 update patch profiles pass fixture-level structural and IPS round-trip validation. The builder itself has not yet been validated against complete real USA CIA components, the desktop GUI does not yet orchestrate component extraction and packaging, and no generated CIA has been tested on an Original 3DS. Do not treat a locally built CIA as hardware-verified.
