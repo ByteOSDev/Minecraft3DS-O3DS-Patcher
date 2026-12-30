@@ -40,7 +40,7 @@ On Windows, use `py run.py` if `python3` is unavailable. The app requires Python
 
 ## Patcher interface
 
-Choose your own dumped USA base CIA and official USA update CIA, then press **Start Preflight**. The app validates title IDs, extracts executable fingerprints with local `ctrtool`, and writes reports to `build/reports/`.
+Choose your own dumped USA base CIA and official USA update CIA, then press **Start Preflight**. The app validates title IDs, extracts executable fingerprints with local `ctrtool`, optionally accepts a local seed database for encrypted inputs, and writes reports to `build/reports/`. **OPEN REPORTS** opens that folder.
 
 **Start currently performs preflight only.** It does not generate a patch or CIA. The exact USA Old-3DS executable profile, compatibility changes, and separate-title CIA packaging still need implementation and hardware testing.
 
