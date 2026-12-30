@@ -47,6 +47,10 @@ class MergeIpsTests(unittest.TestCase):
         writes = {0x10: 0xAA, 0x11: 0xBB, 0x20: 0xCC}
         self.assertEqual(mod.parse_ips(mod.encode_ips(writes)), writes)
 
+    def test_empty_patch_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "contains no byte writes"):
+            mod.merge_ips([("empty", b"PATCHEOF")])
+
     def test_apply_rejects_out_of_bounds(self):
         with self.assertRaisesRegex(ValueError, "outside code.bin"):
             mod.apply_ips(b"1234", {4: 0xAA})
