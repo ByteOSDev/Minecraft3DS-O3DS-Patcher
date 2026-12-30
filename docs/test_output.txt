@@ -1,0 +1,935 @@
+========================================
+1. UPDATE PATCH IMPLEMENTATION
+========================================
+#include "patching/UpdatePatches.h"
+#include "data/UpdatePatchData.h"
+#include "data/PerformanceData.h"
+#include "data/OverlayData.h"
+#include "data/SignatureData.h"
+#include "data/WorkerCompletionData.h"
+#include "patching/RuntimeControlsPatch.h"
+#include "data/RuntimeControlsData.h"
+
+#include <algorithm>
+#include <map>
+#include <set>
+#include <sstream>
+
+namespace Mc3ds {
+    void Require(bool condition, const std::string &message);
+    std::uint32_t CheckedAdd(std::uint32_t value, std::uint32_t amount);
+    std::uint32_t RoundPage(std::uint32_t value);
+    std::string NormalizedSystemProfile(TBytes exheader);
+    std::size_t ResolveUpdateLiteral(const TBytes &code, std::size_t instructionOffset);
+    void RelocateUpdateBranch(TBytes &payload, std::uint32_t payloadAddress, std::uint32_t offset, std::uint32_t destination);
+}
+
+std::size_t Mc3ds::ResolveUpdateLiteral(const TBytes &code, std::size_t instructionOffset) {
+    const auto instruction = Read32(code, instructionOffset);
+    Require((instruction & 0x0f7f0000U) == 0x051f0000U, "Expected an ARM literal load in the update profile");
+    const auto displacement = instruction & 0xfffU;
+    const auto pcOffset = CheckedAdd(static_cast<std::uint32_t>(instructionOffset), 8);
+    Require((instruction & 0x800000U) != 0 || pcOffset >= displacement, "Literal load precedes the executable");
+    const auto offset = (instruction & 0x800000U) != 0 ? CheckedAdd(pcOffset, displacement) : pcOffset - displacement;
+    RequireRange(code.size(), offset, 4);
+
+    return offset;
+}
+
+void Mc3ds::RelocateUpdateBranch(TBytes &payload, std::uint32_t payloadAddress, std::uint32_t offset, std::uint32_t destination) {
+    const auto instruction = Read32(payload, offset);
+    Require((instruction & 0x0e000000U) == 0x0a000000U, "Expected an ARM branch relocation");
+    Write32(payload, offset, (instruction & 0xff000000U) | (ArmBranch(CheckedAdd(payloadAddress, offset), destination) & 0x00ffffffU));
+}
+
+Mc3ds::TPatchResult Mc3ds::PatchUpdateGame(const TBytes &code, const TBytes &exheader, const TBytes &icon, bool allowSimilar,
+    EControlMode controlMode, bool enableOverlay) {
+    Require(controlMode == EControlMode::L_CIRCLE_PAD,
+        "Update controls are now configurable in Options > Controls; omit --controls when building the update");
+    const auto inputHash = Sha256(code);
+    const auto known = inputHash == updateOriginalCodeHash;
+    const auto usaCandidate = inputHash == usaUpdateOriginalCodeHash;
+    Require(known || usaCandidate, "Update executable is not a supported exact profile; --allow-similar cannot bypass its ABI checks. SHA-256: " + inputHash);
+    static_cast<void>(allowSimilar);
+    Require(exheader.size() == 0x800, "Expected a complete update extended header");
+    auto normalizedHeader = exheader;
+    normalizedHeader.at(0xe) = 0;
+    normalizedHeader.at(0xf) = 0;
+    Require(NormalizedSystemProfile(normalizedHeader) == systemProfileHash,
+        "Update capabilities or dependencies differ from the supported system profile");
+    Require((Read64(exheader, 0x1c8) >> 32) == 0x0004000e &&
+            (Read64(exheader, 0x200) >> 32) == 0x00040000 &&
+            static_cast<std::uint32_t>(Read64(exheader, 0x1c8)) == static_cast<std::uint32_t>(Read64(exheader, 0x200)),
+        "Update application identity is inconsistent");
+
+    const auto textAddress = Read32(exheader, 0x10);
+    const auto textSize = Read32(exheader, 0x18);
+    const auto roAddress = Read32(exheader, 0x20);
+    const auto roSize = Read32(exheader, 0x28);
+    const auto dataAddress = Read32(exheader, 0x30);
+    const auto dataSize = Read32(exheader, 0x38);
+    const auto bssSize = Read32(exheader, 0x3c);
+    Require(textAddress == 0x100000 && textSize >= 0x1000 && textSize < 0x2000000 && Read32(exheader, 0x1c) == 0x40000,
+        "Unsupported update text layout or stack size");
+    Require(Read32(exheader, 0x14) == RoundPage(textSize) / 0x1000 && roAddress == CheckedAdd(textAddress, RoundPage(textSize)) &&
+            Read32(exheader, 0x24) == RoundPage(roSize) / 0x1000 && dataAddress == CheckedAdd(roAddress, RoundPage(roSize)) &&
+            Read32(exheader, 0x34) == RoundPage(dataSize) / 0x1000 &&
+            code.size() == static_cast<std::uint64_t>(dataAddress) - textAddress + RoundPage(dataSize),
+        "Update segments or executable size are inconsistent");
+    const auto bssStart = CheckedAdd(dataAddress, dataSize);
+    const auto bssEnd = CheckedAdd(bssStart, bssSize);
+    const auto extraBssSize = 16U;
+    Require((bssEnd & 3U) == 0, "Update control storage must be aligned");
+    const auto controlsOffset = CheckedAdd(textSize, 3) & ~3U;
+    const auto pickupOffset = CheckedAdd(controlsOffset, 0x100);
+    const auto accessoryOffset = CheckedAdd(pickupOffset, 0x20);
+    const auto performanceOffset = CheckedAdd(accessoryOffset, 0x27c);
+    const auto caveEnd = CheckedAdd(performanceOffset, static_cast<std::uint32_t>(updatePayloadSize));
+    Require(performanceOffset >= CheckedAdd(CheckedAdd(accessoryOffset, 0x14c), lumaLayeredFsPayloadSize),
+        "Performance payload overlaps the installed Circle Pad Pro bootstrap LayeredFS injection range");
+    Require(caveEnd <= RoundPage(textSize), "No room for update hooks in text padding");
+    Require(RoundPage(textSize) - caveEnd >= lumaLayeredFsPayloadSize,
+        "No room for the Luma LayeredFS payload after the update hooks");
+    Require(std::all_of(code.begin() + textSize, code.begin() + RoundPage(textSize),
+                [](auto value) {
+                    return value == 0;
+                }),
+        "Update text padding is occupied");
+    Require(icon.size() == 0x36c0 && std::string(icon.begin(), icon.begin() + 4) == "SMDH" && Read32(icon, 0x2028) == 0x11c1,
+        "Unexpected update icon format or platform flags");
+
+    auto anchors = std::map<std::string, std::size_t>{};
+    for (const auto &signature : updateAnchorSignatures) {
+        const auto offset = FindUnique(code, signature);
+        Require(offset >= signature.targetOffset &&
+                offset - signature.targetOffset + signature.bytes.size() <= textSize,
+            "An update anchor resolved outside executable text");
+        Require(anchors.emplace(signature.name, offset).second, "Duplicate update anchor name");
+    }
+
+    const auto addressOf = [&](const std::string &name) {
+        return CheckedAdd(textAddress, static_cast<std::uint32_t>(anchors.at(name)));
+    };
+    const auto startupOffset = anchors.at("startupBssEnd");
+    Require(startupOffset >= 4 && Read32(code, startupOffset - 4) == bssStart && Read32(code, startupOffset) == bssEnd,
+        "Update startup BSS clearing differs from the extended header");
+    const auto initializerLiteral = ResolveUpdateLiteral(code, anchors.at("chunkInitializer"));
+    const auto chunkBase = Read32(code, initializerLiteral);
+    Require(chunkBase >= bssStart && CheckedAdd(chunkBase, 57 * 8) <= bssEnd, "Update chunk table is outside BSS");
+    const auto nativeHookAddress = addressOf("nativeHidHook");
+    Require(ArmBranchTarget(Read32(code, anchors.at("nativeHidHook")), nativeHookAddress) == addressOf("accessoryStatus"),
+        "Native HID hook does not call the matched accessory status routine");
+    const auto particleCallAddress = addressOf("particleCall");
+    Require(ArmBranchTarget(Read32(code, anchors.at("particleCall")), particleCallAddress) == addressOf("particleTick"),
+        "Particle call does not target the matched tick routine");
+    Require(Read32(code, anchors.at("particleTick")) == 0xe92d4ff0 && Read32(code, anchors.at("particleTick") + 4) == 0xe24dd00c &&
+            Read32(code, anchors.at("particleTick") + 8) == 0xe1a08000,
+        "Particle tick frame differs from the pickup hook");
+    const auto initializedAddress = Read32(code, ResolveUpdateLiteral(code, anchors.at("accessoryStop")));
+    Require(initializedAddress >= dataAddress && initializedAddress < bssEnd, "Accessory initialization flag is outside writable data");
+
+    const auto decompressInitializeOffset = std::size_t{0x2ddd20};
+    const auto decompressAcquireOffset = std::size_t{0x2dddec};
+    const auto decompressReleaseInitOffset = std::size_t{0x2dde28};
+    const auto decompressReleaseErrorOffset = std::size_t{0x2dde74};
+    const auto decompressRetainOffset = std::size_t{0x2ddec8};
+    const auto decompressFinishOffset = std::size_t{0x2ddf18};
+    const auto nextIntOffset = std::size_t{0x4c3318};
+    const auto startupPresentationOneOffset = std::size_t{0x81973c};
+    const auto startupPresentationTwoOffset = std::size_t{0x819744};
+    RequireRange(code.size(), decompressInitializeOffset, 4);
+    RequireRange(code.size(), decompressAcquireOffset, 4);
+    RequireRange(code.size(), decompressReleaseInitOffset, 4);
+    RequireRange(code.size(), decompressReleaseErrorOffset, 4);
+    RequireRange(code.size(), decompressRetainOffset, 4);
+    RequireRange(code.size(), decompressFinishOffset, 4);
+    RequireRange(code.size(), nextIntOffset, 4);
+    RequireRange(code.size(), startupPresentationOneOffset, 4);
+    RequireRange(code.size(), startupPresentationTwoOffset, 4);
+    Require(Read32(code, decompressInitializeOffset) == 0xe24dd04c &&
+            Read32(code, decompressAcquireOffset) == 0xebf51bfb &&
+            Read32(code, decompressReleaseInitOffset) == 0xebfc830c &&
+            Read32(code, decompressReleaseErrorOffset) == 0xebfc82f9 &&
+            Read32(code, decompressRetainOffset) == 0xebfc82e4 &&
+            Read32(code, decompressFinishOffset) == 0xe28dd04c,
+        "Chunk decompression scratch-buffer flow differs from the supported update");
+    Require(Read32(code, nextIntOffset) == 0xe1a02001,
+        "CLayer::NextInt entry differs from the supported update");
+    Require(Read32(code, startupPresentationOneOffset) == 0x40a00000 &&
+            Read32(code, startupPresentationTwoOffset) == 0x40a00000,
+        "Startup presentation timing table differs from the supported update");
+    const auto blockRebuildModeOffset = std::size_t{0xd5990};
+    Require(Read32(code, blockRebuildModeOffset) == 0xe59d2068 &&
+            Read32(code, blockRebuildModeOffset + 12) == 0xebfffe6f &&
+            Sha256(TBytes(code.begin() + 0xd5738, code.begin() + 0xd5a14)) ==
+                "089b71a2bbf66d816a14a8ccd31c2d35a63fdeae6cc70070b63732283d15555a",
+        "Nearby chunk rebuild dispatch differs from the supported update");
+    for (const auto &guard : updatePerformanceGuards) {
+        RequireRange(code.size(), guard.offset, guard.size);
+        const auto guardedBytes = TBytes(code.begin() + static_cast<std::ptrdiff_t>(guard.offset),
+            code.begin() + static_cast<std::ptrdiff_t>(guard.offset + guard.size));
+        Require(Sha256(guardedBytes) == guard.hash,
+            "Performance ABI differs from the supported update: " + std::string(guard.name));
+    }
+
+    for (const auto &guard : updateWorkerGuards) {
+        RequireRange(code.size(), guard.offset, guard.size);
+        const auto guardedBytes = TBytes(code.begin() + static_cast<std::ptrdiff_t>(guard.offset),
+            code.begin() + static_cast<std::ptrdiff_t>(guard.offset + guard.size));
+        Require(Sha256(guardedBytes) == guard.hash,
+            "Worker ABI differs from the supported update: " + std::string(guard.name));
+    }
+
+    for (const auto &guard : updateOverlayGuards) {
+        RequireRange(code.size(), guard.offset, guard.size);
+        const auto guardedBytes = TBytes(code.begin() + static_cast<std::ptrdiff_t>(guard.offset),
+            code.begin() + static_cast<std::ptrdiff_t>(guard.offset + guard.size));
+        Require(Sha256(guardedBytes) == guard.hash,
+            "Overlay ABI differs from the supported update: " + std::string(guard.name));
+    }
+    Require(updateOverlayOffset + updateOverlayCapacity <= textSize &&
+            updateOverlayStateAddress >= bssStart &&
+            updateOverlayStateAddress + updateOverlayStateCapacity <= bssEnd,
+        "Overlay replacement code or state is outside its checked segment");
+    Require(Read32(code, updateOverlayGateOffset) == 0x0a000005 &&
+            Read32(code, updateOverlayVblankHookOffset) == 0x4f9044,
+        "Overlay drawing or submission gate changed");
+
+    const auto blockLookupOffset = std::size_t{0x74648};
+    const auto climateSeedOffset = std::size_t{0xba950};
+    const auto prepareInflateOffset = std::size_t{0x2dde48};
+    const auto commitInflateOffset = std::size_t{0x2ddeac};
+    const auto restoreInflateOffset = std::size_t{0x2dde64};
+    const auto lightLookupOffset = std::size_t{0x57240};
+    const auto inflateInitializeOffset = std::size_t{0x2dde14};
+    const auto inflateRetainOffset = std::size_t{0x2dded4};
+    const auto biomeRemainderOffset = std::size_t{0xc7e74};
+    const auto inflateCallbackOffsets = {std::size_t{0x2dddf0}, std::size_t{0x2dddf4}, std::size_t{0x2dddf8}};
+    const auto storageWrites = std::map<std::size_t, std::uint32_t>{
+        {0xbed0c, 0xe1a00007}, {0xbed1c, 0xe320f000}, {0xbed28, 0xe320f000}, {0xbed8c, 0xe320f000}};
+
+    struct TLocatedUpdatePatch {
+        const TPatchSpec *spec;
+        std::size_t offset;
+    };
+
+    auto locations = std::vector<TLocatedUpdatePatch>{};
+    auto chunkReferences = std::set<std::size_t>{initializerLiteral};
+    auto claimed = std::set<std::size_t>{};
+    const auto claimRange = [&](std::size_t offset, std::size_t size) {
+        for (auto index = std::size_t{0}; index < size; ++index) {
+            Require(claimed.insert(offset + index).second, "Update patch targets overlap");
+        }
+    };
+    claimRange(decompressInitializeOffset, 4);
+    claimRange(decompressAcquireOffset, 4);
+    claimRange(decompressReleaseInitOffset, 4);
+    claimRange(decompressReleaseErrorOffset, 4);
+    claimRange(decompressRetainOffset, 4);
+    claimRange(decompressFinishOffset, 4);
+    claimRange(nextIntOffset, 4);
+    claimRange(startupPresentationOneOffset, 4);
+    claimRange(startupPresentationTwoOffset, 4);
+    claimRange(blockRebuildModeOffset, 4);
+    claimRange(blockLookupOffset, 0xe8);
+    claimRange(climateSeedOffset, 4);
+    claimRange(prepareInflateOffset, 4);
+    claimRange(commitInflateOffset, 4);
+    claimRange(restoreInflateOffset, 4);
+    claimRange(lightLookupOffset, 4);
+    claimRange(inflateInitializeOffset, 4);
+    claimRange(inflateRetainOffset, 4);
+    claimRange(biomeRemainderOffset, 4);
+    claimRange(updateOverlayOffset, updateOverlayCapacity);
+    claimRange(updateOverlayGateOffset, 4);
+    claimRange(updateOverlayVblankHookOffset, 4);
+    claimRange(updateHeapSearchHookOffset, 4);
+    claimRange(updateAlignedAllocationHookOffset, 4);
+    claimRange(updateLateCompletionHookOffset, 4);
+    for (const auto &region : updateRuntimeControlsRegions) {
+        claimRange(region.offset, region.capacity);
+    }
+    for (const auto offset : {0x25c74cU, 0x579000U, 0x579344U, 0x135634U, 0x1362ccU, 0x136598U, 0x136e0cU, 0x532cd0U, 0x535034U}) {
+        claimRange(offset, 4);
+    }
+    for (const auto offset : inflateCallbackOffsets) {
+        claimRange(offset, 4);
+    }
+    for (const auto &write : storageWrites) {
+        claimRange(write.first, 4);
+    }
+
+    for (const auto &spec : updatePatchSpecs) {
+        const auto signature = TSignature{spec.name, FromHex(spec.signatureHex), FromHex(spec.maskHex), spec.targetOffset};
+        const auto offset = FindUnique(code, signature);
+        const auto before = FromHex(spec.beforeHex);
+        const auto mask = FromHex(spec.beforeMaskHex);
+        Require(before.size() == 4 && mask.size() == before.size(), "Invalid update instruction guard");
+        for (auto index = std::size_t{0}; index < before.size(); ++index) {
+            Require((code[offset + index] & mask[index]) == (before[index] & mask[index]), "Unexpected bytes for " + spec.name);
+            Require(claimed.insert(offset + index).second, "Update patch targets overlap");
+        }
+
+        if (spec.kind == EWriteKind::CHUNK_BASE) {
+            Require(Read32(code, offset) == chunkBase, "Update chunk consumers disagree on the table base");
+            chunkReferences.insert(offset);
+        }
+
+        if (offset >= textSize) {
+            Require(spec.name.find("renderDistanceChoice") == 0 && offset >= roAddress - textAddress &&
+                    offset + before.size() <= static_cast<std::uint64_t>(roAddress) - textAddress + roSize,
+                "An update code signature resolved outside executable text");
+        }
+
+        locations.push_back({&spec, offset});
+    }
+
+    // The initializer keeps the full allocation; only runtime consumers move.
+    auto allChunkReferences = std::set<std::size_t>{};
+    for (auto offset = std::size_t{0}; offset + 4 <= code.size(); offset += 4) {
+        if (Read32(code, offset) == chunkBase) {
+            allChunkReferences.insert(offset);
+        }
+    }
+
+    Require(chunkReferences.size() == 5 && allChunkReferences == chunkReferences, "Unrecognized update chunk-table references");
+    for (const auto &name : {"startupBssEnd", "inputHook", "nativeHidHook", "particleCall", "accessoryShutdown"}) {
+        for (auto index = std::size_t{0}; index < 4; ++index) {
+            Require(claimed.insert(anchors.at(name) + index).second, "Update hooks overlap a patch target");
+        }
+    }
+
+    auto result = TPatchResult{code, exheader, icon, {}, known, {}};
+    //Legacy bootstrap updates contain control code here, including nonzero bytes where stock has zeros.
+    result.ipsOverwriteRanges.push_back({controlsOffset, 0x120});
+    auto report = std::ostringstream{};
+    report << "Executable SHA-256: " << inputHash << "\nProfile: " << (usaCandidate ? "USA 1.9.19 v9.12.0 update" : "European v9.11.0 update")
+           << (known ? " reference executable\n" : " exact USA profile match\n")
+           << (usaCandidate ? "Controls: stock USA controls; configurable controls UI is not included\n" :
+                              "Controls: in-game mode selection and per-mode gameplay/menu bindings\n");
+    for (const auto &location : locations) {
+        const auto &spec = *location.spec;
+        if (spec.kind == EWriteKind::CONTROL_BINDING) {
+            result.ipsOverwriteRanges.push_back({location.offset, 4});
+            continue;
+        }
+
+        if (spec.kind == EWriteKind::CHUNK_BASE) {
+            Write32(result.code, location.offset, CheckedAdd(chunkBase, 24));
+        } else {
+            const auto after = FromHex(spec.afterHex);
+            Require(after.size() == 4, "Update instruction patch must preserve size");
+            std::copy(after.begin(), after.end(), result.code.begin() + static_cast<std::ptrdiff_t>(location.offset));
+        }
+
+        report << spec.name << " at code+0x" << HexNumber(location.offset) << "\n";
+    }
+
+    auto pickup = FromHex(updatePickupHex);
+    auto performance = FromHex(updatePerformanceHex);
+    const auto blockLookup = FromHex(updateBlockLookupHex);
+    const auto lightLookup = FromHex(updateLightLookupHex);
+    Require(pickup.size() == 0x20 && performance.size() == updatePerformanceSize &&
+            blockLookup.size() == 0xe8 && lightLookup.size() == updateLightLookupSize && performance.size() + lightLookup.size() == updatePayloadSize,
+        "Invalid update payload sizes");
+    Require(Sha256(performance) == updatePerformanceHash && Sha256(blockLookup) == updateBlockLookupHash &&
+            Sha256(lightLookup) == updateLightLookupHash,
+        "Performance payload checksum or linked targets differ");
+    const auto pickupAddress = CheckedAdd(textAddress, pickupOffset);
+    const auto performanceAddress = CheckedAdd(textAddress, performanceOffset);
+    Require(performanceAddress == 0x918bc0, "Performance payload address differs from its linked address");
+    RelocateUpdateBranch(pickup, pickupAddress, 4, addressOf("particleTick"));
+    RelocateUpdateBranch(pickup, pickupAddress, 0x18, addressOf("pickupTickLoop"));
+    Write32(pickup, 0x1c, CheckedAdd(particleCallAddress, 4));
+    std::copy(pickup.begin(), pickup.end(), result.code.begin() + pickupOffset);
+    Write32(result.code, anchors.at("particleCall"), ArmBranch(particleCallAddress, pickupAddress));
+    if (usaCandidate) {
+        report << "USA 1.9.19 profile: European-only runtime-controls payload omitted.\n"
+               << "Configurable controls UI is not included in this USA update build.\n";
+    } else {
+        InstallRuntimeControls(code, result);
+        report << "Options > Controls switches modes and edits bindings without replacing the IPS.\n"
+               << "Modes: L + Circle Pad, Circle Pad Pro, Touch stick, ABXY camera.\n"
+               << "Each mode retains its own bindings; existing defaults are installed on first use.\n"
+               << "Shared bindings and unbound actions are allowed; Camera exposes ABXY look directions.\n"
+               << "Camera/touch tuning, binding tools, remapped prompts and display settings are included.\n"
+               << "Low-memory terrain textures require saving options and fully restarting the game.\n"
+               << "Mesh optimizations skip fully hidden faces and reuse valid cached-chunk biome lookups.\n"
+               << "Controls-page navigation stays stock for recovery; other menus use the saved menu bindings.\n"
+               << "Container cancel uses a fresh press; opening releases cannot close containers.\n"
+               << "Experimental controls UI: an in-world Options graphics-allocation failure remains unresolved.\n";
+    }
+    std::copy(performance.begin(), performance.end(), result.code.begin() + performanceOffset);
+    std::copy(lightLookup.begin(), lightLookup.end(), result.code.begin() + performanceOffset + updatePerformanceSize);
+    const auto performanceTarget = [&](std::size_t offset) {
+        Require(offset < updatePayloadSize, "Performance symbol is outside its payload");
+        return CheckedAdd(performanceAddress, static_cast<std::uint32_t>(offset));
+    };
+    const auto writePerformanceBranch = [&](std::size_t offset, std::uint32_t destination, bool link) {
+        const auto source = CheckedAdd(textAddress, static_cast<std::uint32_t>(offset));
+        Write32(result.code, offset, ArmBranch(source, destination) | (link ? 0x01000000U : 0));
+    };
+    writePerformanceBranch(decompressInitializeOffset, performanceTarget(updateInitializeDecompressionScratchOffset), false);
+    writePerformanceBranch(decompressAcquireOffset, performanceTarget(updateAcquireDecompressionScratchOffset), true);
+    writePerformanceBranch(decompressReleaseInitOffset, performanceTarget(updateReleaseDecompressionScratchOffset), true);
+    writePerformanceBranch(decompressReleaseErrorOffset, performanceTarget(updateReleaseDecompressionScratchOffset), true);
+    Write32(result.code, decompressRetainOffset, 0xe320f000);
+    writePerformanceBranch(decompressFinishOffset, performanceTarget(updateFinishDecompressionOffset), false);
+    writePerformanceBranch(nextIntOffset, performanceTarget(updateNextIntPowerOfTwoOffset), false);
+    Write32(result.code, startupPresentationOneOffset, 0x3f000000);
+    Write32(result.code, startupPresentationTwoOffset, 0x3f000000);
+    Write32(result.code, blockRebuildModeOffset, 0xe3a02000);
+    std::copy(blockLookup.begin(), blockLookup.end(), result.code.begin() + blockLookupOffset);
+    writePerformanceBranch(climateSeedOffset, performanceTarget(updateInitializeFinalClimateCellOffset), true);
+
+========================================
+2. UPDATE PATCH HEADER
+========================================
+#pragma once
+
+#include "patching/Patches.h"
+
+namespace Mc3ds {
+    TPatchResult PatchUpdateGame(const TBytes &code, const TBytes &exheader, const TBytes &icon, bool allowSimilar,
+        EControlMode controlMode, bool enableOverlay = false);
+}
+
+========================================
+3. EXISTING USA UPDATE TEST
+========================================
+#include "patching/Patches.h"
+
+#include <iostream>
+#include <stdexcept>
+
+int main(int argc, char **argv) {
+    if (argc != 2) {
+        std::cerr << "Usage: usaUpdateProfileTests <USA update fixture directory>\n";
+        return 2;
+    }
+    try {
+        const auto fixture = std::filesystem::path(argv[1]);
+        const auto code = Mc3ds::ReadFile(fixture / "code.bin");
+        const auto header = Mc3ds::ReadFile(fixture / "exheader.bin");
+        const auto icon = Mc3ds::ReadFile(fixture / "USA_update_icon.bin");
+        if (code.size() != 9674752) {
+            throw std::runtime_error("USA update executable fixture size mismatch");
+        }
+        if (Mc3ds::Sha256(code) != Mc3ds::usaUpdateOriginalCodeHash) {
+            throw std::runtime_error("USA update executable fingerprint mismatch");
+        }
+        if (Mc3ds::Sha256(icon) != "ff156583a012c962475909b01dadec5c356afa634a36f4c80a19bc4817b15972") {
+            throw std::runtime_error("USA update icon fixture hash mismatch");
+        }
+        const auto result = Mc3ds::PatchGame(code, header, icon, false,
+            Mc3ds::EControlMode::L_CIRCLE_PAD, false);
+        if (result.knownExecutable) {
+            throw std::runtime_error("Experimental USA candidate was incorrectly marked as a released profile");
+        }
+        const auto ips = Mc3ds::CreateIpsPatch(code, result.code, result.ipsOverwriteRanges);
+        if (Mc3ds::Sha256(result.code) != "cd7186530cc1f392f44d86b4cb0b9da52b9991904ac9fd64aec542d0d23246e0") {
+            throw std::runtime_error("USA update patched output fingerprint changed");
+        }
+        if (Mc3ds::ApplyIpsPatch(code, ips) != result.code) {
+            throw std::runtime_error("USA update IPS round trip failed");
+        }
+        if (result.code == code || result.exheader == header || result.icon == icon) {
+            throw std::runtime_error("USA update candidate did not change all expected output sections");
+        }
+        auto changed = code;
+        changed.at(0xd5990) ^= 1;
+        bool rejected = false;
+        try {
+            static_cast<void>(Mc3ds::PatchGame(changed, header, icon, true));
+        } catch (const std::exception &) {
+            rejected = true;
+        }
+        if (!rejected) {
+            throw std::runtime_error("Modified USA update ABI guard was accepted");
+        }
+        std::cout << "USA update candidate structural and IPS checks passed\n"
+                  << "Input SHA-256: " << Mc3ds::Sha256(code) << "\n"
+                  << "Candidate patched SHA-256: " << Mc3ds::Sha256(result.code) << "\n"
+                  << "IPS bytes: " << ips.size() << "\n"
+                  << "NOTE: candidate is not enabled in production; output hash requires independent review.\n";
+    } catch (const std::exception &error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+    return 0;
+}
+
+========================================
+4. BASE TEST (REFERENCE)
+========================================
+#include "patching/Patches.h"
+#include "data/SignatureData.h"
+
+#include <iostream>
+#include <stdexcept>
+
+int main(int argc, char **argv) {
+    if (argc != 2) {
+        std::cerr << "Usage: usaBaseProfileTests <USA base fixture directory>\n";
+        return 2;
+    }
+
+    try {
+        const auto fixture = std::filesystem::path(argv[1]);
+        const auto code = Mc3ds::ReadFile(fixture / "code.bin");
+        const auto header = Mc3ds::ReadFile(fixture / "exheader.bin");
+        const auto icon = Mc3ds::ReadFile(fixture / "USA_base_icon.bin");
+
+        if (Mc3ds::Sha256(icon) != "0365a29ab9780eda57903c63576890d933540b01c5d9274c28f97a5462426f02") {
+            throw std::runtime_error("USA base icon fixture hash mismatch");
+        }
+
+        const auto result = Mc3ds::PatchGame(code, header, icon, true, Mc3ds::EControlMode::L_CIRCLE_PAD, false);
+        const auto ips = Mc3ds::CreateIpsPatch(code, result.code, result.ipsOverwriteRanges);
+        if (Mc3ds::ApplyIpsPatch(code, ips) != result.code) {
+            throw std::runtime_error("USA base IPS round trip did not reproduce the patched executable");
+        }
+        if (result.code == code || result.exheader == header || result.icon == icon) {
+            throw std::runtime_error("USA base patch did not update all expected output sections");
+        }
+
+        auto rejected = false;
+        try {
+            static_cast<void>(Mc3ds::PatchGame(result.code, header, icon, true));
+        } catch (const std::exception &) {
+            rejected = true;
+        }
+        if (!rejected) {
+            throw std::runtime_error("Already-patched USA base executable was accepted");
+        }
+
+        auto changed = code;
+        const auto &spec = Mc3ds::patchSpecs.front();
+        const auto signature = Mc3ds::TSignature{spec.name, Mc3ds::FromHex(spec.signatureHex),
+            Mc3ds::FromHex(spec.maskHex), spec.targetOffset};
+        const auto offset = Mc3ds::FindUnique(code, signature);
+        changed.at(offset) ^= 0xff;
+        rejected = false;
+        try {
+            static_cast<void>(Mc3ds::PatchGame(changed, header, icon, true));
+        } catch (const std::exception &) {
+            rejected = true;
+        }
+        if (!rejected) {
+            throw std::runtime_error("Modified USA base signature passed the guarded profile");
+        }
+
+        std::cout << "USA base complete patch function and IPS round trip passed\n"
+                  << "Input SHA-256: " << Mc3ds::Sha256(code) << "\n"
+                  << "Patched SHA-256: " << Mc3ds::Sha256(result.code) << "\n"
+                  << "IPS bytes: " << ips.size() << "\n";
+    } catch (const std::exception &error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+
+    return 0;
+}
+
+========================================
+5. CMAKE TEST CONFIGURATION
+========================================
+cmake_minimum_required(VERSION 3.22)
+project(MinecraftOld3dsPatcher VERSION 0.4.19 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+add_library(patcherCore
+    src/core/Bytes.cpp
+    src/core/Platform.cpp
+    src/core/Signature.cpp
+    src/patching/Patches.cpp
+    src/patching/UpdatePatches.cpp
+    src/patching/ContainerCancel.cpp
+    src/patching/RuntimeControlsPatch.cpp)
+target_include_directories(patcherCore PUBLIC src)
+find_package(Threads REQUIRED)
+target_link_libraries(patcherCore PUBLIC Threads::Threads)
+if(WIN32)
+    target_link_libraries(patcherCore PUBLIC bcrypt)
+    target_compile_definitions(patcherCore PUBLIC UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+else()
+    find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+    target_link_libraries(patcherCore PUBLIC OpenSSL::Crypto)
+endif()
+if(MSVC)
+    target_compile_options(patcherCore PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(patcherCore PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+endif()
+
+add_executable(mc3ds-patcher src/app/main.cpp src/app/Pipeline.cpp)
+target_link_libraries(mc3ds-patcher PRIVATE patcherCore)
+target_compile_definitions(mc3ds-patcher PRIVATE MC3DS_VERSION="${PROJECT_VERSION}")
+if(MINGW)
+    target_link_options(mc3ds-patcher PRIVATE -municode -static -static-libgcc -static-libstdc++)
+endif()
+
+install(TARGETS mc3ds-patcher RUNTIME DESTINATION .)
+install(FILES README.md NOOB_GUIDE.md GUIDE.md INPUTS_EXPLAINED.md COMPATIBILITY.md PATCHES.md PERFORMANCE.md DEBUG_OVERLAY.md THIRD_PARTY.md LICENSE mc3ds-gui.py gui-requirements.txt DESTINATION .)
+install(DIRECTORY docs/crashes DESTINATION docs)
+install(DIRECTORY assets/fonts DESTINATION assets)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(controlSettingsTests tests/ControlSettingsTests.cpp patches/controls/ControlSettings.cpp)
+    target_include_directories(controlSettingsTests PRIVATE patches)
+    add_test(NAME runtimeControlSettings COMMAND controlSettingsTests)
+    add_executable(settingsTests
+        tests/SettingsTests.cpp
+        patches/controls/ControlSettings.cpp
+        patches/rendering/TextureSettings.cpp
+        patches/ui/PromptBindings.cpp
+        patches/controls/TouchStickInput.cpp)
+    target_include_directories(settingsTests PRIVATE patches)
+    add_test(NAME extendedSettings COMMAND settingsTests)
+    add_executable(buildRuntimeFixture tests/BuildRuntimeFixture.cpp)
+    target_link_libraries(buildRuntimeFixture PRIVATE patcherCore)
+endif()
+
+if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/IpsTests.cpp")
+    add_executable(ipsTests tests/IpsTests.cpp)
+    target_link_libraries(ipsTests PRIVATE patcherCore)
+    add_test(NAME ipsCompatibility COMMAND ipsTests)
+endif()
+
+if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/PatchProfiles.cpp")
+    add_executable(patchProfileTests tests/PatchProfiles.cpp)
+    target_link_libraries(patchProfileTests PRIVATE patcherCore)
+    set(MC3DS_UPDATE_FIXTURE "" CACHE PATH "Private stock update directory containing exheader.bin and exefs")
+    if(MC3DS_UPDATE_FIXTURE)
+        add_test(NAME updatePatchProfiles COMMAND patchProfileTests "${MC3DS_UPDATE_FIXTURE}")
+    endif()
+endif()
+
+
+if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/UsaUpdateProfile.cpp")
+    add_executable(usaUpdateProfileTests tests/UsaUpdateProfile.cpp)
+    target_link_libraries(usaUpdateProfileTests PRIVATE patcherCore)
+    set(MC3DS_USA_UPDATE_FIXTURE "" CACHE PATH "Private USA update fixture containing code.bin, exheader.bin and USA_update_icon.bin")
+    if(MC3DS_USA_UPDATE_FIXTURE)
+        add_test(NAME usaUpdateCandidateProfile COMMAND usaUpdateProfileTests "${MC3DS_USA_UPDATE_FIXTURE}")
+    endif()
+endif()
+
+if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/UsaBaseProfile.cpp")
+    add_executable(usaBaseProfileTests tests/UsaBaseProfile.cpp)
+    target_link_libraries(usaBaseProfileTests PRIVATE patcherCore)
+    set(MC3DS_USA_BASE_FIXTURE "" CACHE PATH "Private USA base fixture containing code.bin, exheader.bin and USA_base_icon.bin")
+    if(MC3DS_USA_BASE_FIXTURE)
+        add_test(NAME usaBasePatchProfile COMMAND usaBaseProfileTests "${MC3DS_USA_BASE_FIXTURE}")
+    endif()
+endif()
+
+if(BUILD_TESTING AND NOT MSVC AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/TouchStickTests.cpp")
+    add_executable(touchStickTests tests/TouchStickTests.cpp patches/controls/TouchStickInput.cpp)
+    target_include_directories(touchStickTests PRIVATE patches)
+    add_test(NAME touchStickGestures COMMAND touchStickTests)
+endif()
+
+option(MC3DS_FETCH_TOOLS "Download the pinned upstream CIA utilities beside the patcher" OFF)
+if(MC3DS_FETCH_TOOLS)
+    if(WIN32)
+        set(MC3DS_TOOL_PLATFORM windows)
+    else()
+        set(MC3DS_TOOL_PLATFORM linux)
+    endif()
+    add_custom_command(TARGET mc3ds-patcher POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -DTOOL_PLATFORM=${MC3DS_TOOL_PLATFORM}
+        -DDESTINATION=$<TARGET_FILE_DIR:mc3ds-patcher>/tools
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchTools.cmake VERBATIM)
+endif()
+
+========================================
+6. UPDATE PROFILE DATA
+========================================
+#pragma once
+
+#include "patching/Patches.h"
+
+namespace Mc3ds {
+    inline const std::vector<TPatchSpec> updatePatchSpecs = {
+        {"systemHeapMainArenaReservation", EWriteKind::BYTES, "000000eb1080bde8f04f2de90cd04de2000000eb0040a0e1000000eb000044e0024540e20205a0e3000000eb0205a0e3000000eb0400a0e1000000eb00001fe50316a0e3", "000000ffffffffffffffffffffffffff000000ffffffffff000000ffffffffffffffffffffffffff000000ffffffffff000000ffffffffff000000ff00f07fffffffffff", 32, "024540e2", "ffffffff", "1a4740e2"},
+        {"systemHeapReservation", EWriteKind::BYTES, "1080bde8f04f2de90cd04de2000000eb0040a0e1000000eb000044e0024540e20205a0e3000000eb0205a0e3000000eb0400a0e1000000eb00001fe50316a0e3000000eb", "ffffffffffffffffffffffff000000ffffffffff000000ffffffffffffffffffffffffff000000ffffffffff000000ffffffffff000000ff00f07fffffffffff000000ff", 32, "0205a0e3", "ffffffff", "1a07a0e3"},
+        {"systemHeapAllocation", EWriteKind::BYTES, "0cd04de2000000eb0040a0e1000000eb000044e0024540e20205a0e3000000eb0205a0e3000000eb0400a0e1000000eb00001fe50316a0e3000000eb00001fe5080090e5", "ffffffff000000ffffffffff000000ffffffffffffffffffffffffff000000ffffffffff000000ffffffffff000000ff00f07fffffffffff000000ff00f07fffffffffff", 32, "0205a0e3", "ffffffff", "1a07a0e3"},
+        {"graphicsHeapAllocation", EWriteKind::BYTES, "80108de8000000eb300084e200f020e3000000eb204085e5106095e50090a0e30db5a0e3580086e204a0a0e30970a0e10980a0e10040a0e1000000eb0930a0e10a20a0e1", "ffffffff000000ffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffff", 32, "0db5a0e3", "ffffffff", "05b5a0e3"},
+        {"graphicsHeapCapacity", EWriteKind::BYTES, "0030a0e30420a0e30110a0e3000000eb000050e300f020e30000000a0030a0e30d25a0e30610a0e1000000eb0090a0e30060a0e1584080e2140085e506b7a0e304a0a0e3", "ffffffffffffffffffffffff000000ffffffffffffffffff000000ffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0d25a0e3", "ffffffff", "0525a0e3"},
+        {"backgroundWorkerProcessor", EWriteKind::BYTES, "000000eb020110e300f020e30000001a20d08de2f081bde81cc094e514e08de20280a0e30b008ee80c00a0e10cc08de20c308de290008ce810108de260018de8000000eb", "000000ffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff000000ff", 32, "0280a0e3", "ffffffff", "0180a0e3"},
+        {"initializationWorkerProcessor", EWriteKind::BYTES, "0470a0e30e30a0e3048b2ded64d04de21c808de210508de51460cde5900088e80210a0e300701fe504308de502c8a0e324708de500701fe508108de500201fe528708de5", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00f07fffffffffffffffffffffffffff00f07fffffffffff00f07fffffffffff", 32, "0210a0e3", "ffffffff", "0110a0e3"},
+        {"residentChunkRadius", EWriteKind::BYTES, "31ff2fe10010a0e110008de2000000eb0060a0e10400a0e1000000eb480090e55020a0e30610a0e1000000eb084084e2300097e5040050e10000001a20d08de2f081bde8", "ffffffffffffffffffffffff000000ffffffffffffffffff000000ffffffffffffffffffffffffff000000ffffffffffffffffffffffffff000000ffffffffffffffffff", 32, "5020a0e3", "ffffffff", "2020a0e3"},
+        {"mapUpdateRadius", EWriteKind::BYTES, "c00ab8eec00af4ee10faf1ee01004032000000eb400080e26c008de514109de55000a0e3000000eb0040a0e1000095e5f81190e50500a0e131ff2fe10010a0e10700a0e1", "ffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "5000a0e3", "ffffffff", "1800a0e3"},
+        {"neighborEntityLoopEnd", EWriteKind::BYTES, "000000000000000000000000f04f2de93cd04de20060a0e1000000eb00501fe5729f85e2090055e10000000a060b86e27e0f80e228808de200a0a0e30c008de5000096e5", "000000000000000000000000ffffffffffffffffffffffff000000ff00f07fffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "729f85e2", "ffffffff", "c89085e2"},
+        {"visibleEntityLoopEnd", EWriteKind::BYTES, "00008115000000ea00f020e3000000eb044084e2050054e10000001a00701fe5720f87e2000057e1008a1f1d2c008de50000000a10009de50a0097e850408de214209de5", "ffffffff000000ffffffffff000000ffffffffffffffffff000000ff00f07fffffffffffffffffff00ff7fffffffffff000000ffffffffffffffffffffffffffffffffff", 32, "720f87e2", "ffffffff", "c80087e2"},
+        {"chunkShuffleLoopEnd", EWriteKind::BYTES, "0100a0e10c10a0e1000000eb030092e10180a0e30000001a00601fe5299e84e2727f86e2070056e108508612070055110000000a060045e0c01188e00900a0e1000000eb", "ffffffffffffffff000000ffffffffffffffffff000000ff00f07fffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffff000000ff", 32, "727f86e2", "ffffffff", "c87086e2"},
+        {"chunkLoadingLoopEnd", EWriteKind::BYTES, "0000000a071d85e208008de2000000eb0060a0e30500a0e1000000eb00401fe5728f84e2080054e1017a85127b7f87120000000a000097e5100090e50020a0e108109de5", "000000ffffffffffffffffff000000ffffffffffffffffff000000ff00f07fffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffff", 32, "728f84e2", "ffffffff", "c88084e2"},
+        {"chunkLoadingStageCount", EWriteKind::BYTES, "180090e500f020e300f020e3000000eb0070a0e10500a0e1000000ebc80994e5727087e2180090e500f020e300f020e3000000eb0090a0e1c80994e5180090e500f020e3", "ffffffffffffffffffffffff000000ffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffff", 32, "727087e2", "ffffffff", "327087e2"},
+        {"chunkLoadingReadyThreshold", EWriteKind::BYTES, "4cd08de2028bbdecf08fbde80500a0e1000000eb00009de5000a5fed100a00ee680050e3c00ab8ee201a80ee9c1a86ed000000da4801d4e5000050e30000001a0500a0e1", "ffffffffffffffffffffffffffffffff000000ffffffffff00ff7fffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffff000000ffffffffff", 32, "680050e3", "ffffffff", "2d0050e3"},
+        {"localChunkTransitionThreshold", EWriteKind::BYTES, "0400a0e1000000eb00001fe50400d0e7000050e30000000a0400a0e1000000eb680056e3000000da015a84e2c80195e5680050e3000000da00001fe50400d0e7000050e3", "ffffffff000000ff00f07fffffffffffffffffff000000ffffffffff000000ffffffffff000000ffffffffffffffffffffffffff000000ff00f07fffffffffffffffffff", 32, "680056e3", "ffffffff", "2d0056e3"},
+        {"peerChunkTransitionThreshold", EWriteKind::BYTES, "000050e30000000a0400a0e1000000eb680056e3000000da015a84e2c80195e5680050e3000000da00001fe50400d0e7000050e30000000aac0995e5000050e30000000a", "ffffffff000000ffffffffff000000ffffffffff000000ffffffffffffffffffffffffff000000ff00f07fffffffffffffffffff000000ffffffffffffffffff000000ff", 32, "680050e3", "ffffffff", "2d0050e3"},
+        {"renderDistanceChoice1", EWriteKind::BYTES, "0200000000000000010000000200000000000000010000000200000003000000020000000300000004000000010000000200000004000000ffffffff0f0000001e000000", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "02000000", "ffffffff", "01000000"},
+        {"renderDistanceChoice2", EWriteKind::BYTES, "00000000010000000200000000000000010000000200000003000000020000000300000004000000010000000200000004000000ffffffff0f0000001e0000002d000000", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "03000000", "ffffffff", "01000000"},
+        {"renderDistanceChoice3", EWriteKind::BYTES, "010000000200000000000000010000000200000003000000020000000300000004000000010000000200000004000000ffffffff0f0000001e0000002d0000003c000000", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "04000000", "ffffffff", "01000000"},
+        {"chunkLoadingProgressDivisor", EWriteKind::BYTES, "4cd08de2028bbdecf08fbde8cdcc4c3f0000803f9a99593f6666663f3333733f0000e44200000000f04f2de90140a0e10380a0e10090a0e102a0a0e1068b2dedc4d04de2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0000e442", "ffffffff", "00004842"},
+        {"compactChunkCoordinate1", EWriteKind::BYTES, "081080e20020a0e3f020c1e1101080e20120a0e3f020c1e1181080e20120e0e30230e0e3f020c1e1201080e20020e0e3f020c1e1281080e20020a0e3f020c1e1301080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0230e0e3", "ffffffff", "0130e0e3"},
+        {"compactChunkCoordinate2", EWriteKind::BYTES, "f020c1e1301080e20120a0e3f020c1e1381080e20220a0e3f020c1e1401080e20320a0e10130e0e3f020c1e1481080e20320a0e1f020c1e1501080e20020e0e3f020c1e1", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0320a0e1", "ffffffff", "00f020e3"},
+        {"compactChunkCoordinate3", EWriteKind::BYTES, "301080e20120a0e3f020c1e1381080e20220a0e3f020c1e1401080e20320a0e10130e0e3f020c1e1481080e20320a0e1f020c1e1501080e20020e0e3f020c1e1581080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0130e0e3", "ffffffff", "0030e0e3"},
+        {"compactChunkCoordinate4", EWriteKind::BYTES, "381080e20220a0e3f020c1e1401080e20320a0e10130e0e3f020c1e1481080e20320a0e1f020c1e1501080e20020e0e3f020c1e1581080e20020a0e3f020c1e1601080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0320a0e1", "ffffffff", "0120a0e3"},
+        {"compactChunkCoordinate5", EWriteKind::BYTES, "401080e20320a0e10130e0e3f020c1e1481080e20320a0e1f020c1e1501080e20020e0e3f020c1e1581080e20020a0e3f020c1e1601080e20120a0e3f020c1e1681080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0020e0e3", "ffffffff", "0020a0e3"},
+        {"compactChunkCoordinate6", EWriteKind::BYTES, "f020c1e1481080e20320a0e1f020c1e1501080e20020e0e3f020c1e1581080e20020a0e3f020c1e1601080e20120a0e3f020c1e1681080e20220a0e3f020c1e1701080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0020a0e3", "ffffffff", "0020e0e3"},
+        {"compactChunkCoordinate7", EWriteKind::BYTES, "f020c1e1501080e20020e0e3f020c1e1581080e20020a0e3f020c1e1601080e20120a0e3f020c1e1681080e20220a0e3f020c1e1701080e20320a0e3f020c1e1781080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0120a0e3", "ffffffff", "0120e0e3"},
+        {"compactChunkCoordinate8", EWriteKind::BYTES, "f020c1e1581080e20020a0e3f020c1e1601080e20120a0e3f020c1e1681080e20220a0e3f020c1e1701080e20320a0e3f020c1e1781080e20320e0e30030e0e3f020c1e1", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0220a0e3", "ffffffff", "0030a0e3"},
+        {"compactChunkCoordinate9", EWriteKind::BYTES, "f020c1e1601080e20120a0e3f020c1e1681080e20220a0e3f020c1e1701080e20320a0e3f020c1e1781080e20320e0e30030e0e3f020c1e1801080e20220e0e3f020c1e1", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0320a0e3", "ffffffff", "0020e0e3"},
+        {"compactChunkCoordinate10", EWriteKind::BYTES, "f020c1e1681080e20220a0e3f020c1e1701080e20320a0e3f020c1e1781080e20320e0e30030e0e3f020c1e1801080e20220e0e3f020c1e1881080e20120e0e3f020c1e1", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0320e0e3", "ffffffff", "0020a0e3"},
+        {"compactChunkCoordinate11", EWriteKind::BYTES, "681080e20220a0e3f020c1e1701080e20320a0e3f020c1e1781080e20320e0e30030e0e3f020c1e1801080e20220e0e3f020c1e1881080e20120e0e3f020c1e1901080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0030e0e3", "ffffffff", "00f020e3"},
+        {"compactChunkCoordinate12", EWriteKind::BYTES, "701080e20320a0e3f020c1e1781080e20320e0e30030e0e3f020c1e1801080e20220e0e3f020c1e1881080e20120e0e3f020c1e1901080e20320a0e1f020c1e1981080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0220e0e3", "ffffffff", "0120a0e3"},
+        {"compactChunkCoordinate13", EWriteKind::BYTES, "781080e20320e0e30030e0e3f020c1e1801080e20220e0e3f020c1e1881080e20120e0e3f020c1e1901080e20320a0e1f020c1e1981080e20020a0e3f020c1e1a01080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0120e0e3", "ffffffff", "0220a0e3"},
+        {"compactChunkCoordinate14", EWriteKind::BYTES, "f020c1e1801080e20220e0e3f020c1e1881080e20120e0e3f020c1e1901080e20320a0e1f020c1e1981080e20020a0e3f020c1e1a01080e20120a0e3f020c1e1a81080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0320a0e1", "ffffffff", "0130a0e3"},
+        {"compactChunkCoordinate15", EWriteKind::BYTES, "f020c1e1881080e20120e0e3f020c1e1901080e20320a0e1f020c1e1981080e20020a0e3f020c1e1a01080e20120a0e3f020c1e1a81080e20220a0e3f020c1e1b01080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0020a0e3", "ffffffff", "0120a0e3"},
+        {"compactChunkCoordinate16", EWriteKind::BYTES, "f020c1e1901080e20320a0e1f020c1e1981080e20020a0e3f020c1e1a01080e20120a0e3f020c1e1a81080e20220a0e3f020c1e1b01080e20320a0e3f020c1e1b81080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0120a0e3", "ffffffff", "0020a0e3"},
+        {"compactChunkCoordinate17", EWriteKind::BYTES, "f020c1e1981080e20020a0e3f020c1e1a01080e20120a0e3f020c1e1a81080e20220a0e3f020c1e1b01080e20320a0e3f020c1e1b81080e20420a0e3f020c1e1c01080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0220a0e3", "ffffffff", "0020e0e3"},
+        {"compactChunkCoordinate18", EWriteKind::BYTES, "f020c1e1a01080e20120a0e3f020c1e1a81080e20220a0e3f020c1e1b01080e20320a0e3f020c1e1b81080e20420a0e3f020c1e1c01080e20320e0e30030a0e3f020c1e1", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0320a0e3", "ffffffff", "0120e0e3"},
+        {"compactChunkCoordinate19", EWriteKind::BYTES, "f020c1e1a81080e20220a0e3f020c1e1b01080e20320a0e3f020c1e1b81080e20420a0e3f020c1e1c01080e20320e0e30030a0e3f020c1e1c81080e20220e0e3f020c1e1", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0420a0e3", "ffffffff", "0230a0e3"},
+        {"compactChunkCoordinate20", EWriteKind::BYTES, "f020c1e1b01080e20320a0e3f020c1e1b81080e20420a0e3f020c1e1c01080e20320e0e30030a0e3f020c1e1c81080e20220e0e3f020c1e1d01080e20120e0e3f020c1e1", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0320e0e3", "ffffffff", "0020e0e3"},
+        {"compactChunkCoordinate21", EWriteKind::BYTES, "b01080e20320a0e3f020c1e1b81080e20420a0e3f020c1e1c01080e20320e0e30030a0e3f020c1e1c81080e20220e0e3f020c1e1d01080e20120e0e3f020c1e1d81080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0030a0e3", "ffffffff", "00f020e3"},
+        {"compactChunkCoordinate22", EWriteKind::BYTES, "b81080e20420a0e3f020c1e1c01080e20320e0e30030a0e3f020c1e1c81080e20220e0e3f020c1e1d01080e20120e0e3f020c1e1d81080e20020e0e3f020c1e1e01080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0220e0e3", "ffffffff", "0020a0e3"},
+        {"compactChunkCoordinate23", EWriteKind::BYTES, "c01080e20320e0e30030a0e3f020c1e1c81080e20220e0e3f020c1e1d01080e20120e0e3f020c1e1d81080e20020e0e3f020c1e1e01080e20320a0e1f020c1e1e81080e2", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "0120e0e3", "ffffffff", "0120a0e3"},
+        {"compactChunkCoordinate24", EWriteKind::BYTES, "f020c1e1c81080e20220e0e3f020c1e1d01080e20120e0e3f020c1e1d81080e20020e0e3f020c1e1e01080e20320a0e1f020c1e1e81080e20120a0e3000000ea00000000", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff000000ff00000000", 32, "0020e0e3", "ffffffff", "0220a0e3"},
+        {"compactChunkConsumer1", EWriteKind::CHUNK_BASE, "0320a0e30010a0e133ff2fe1085085e2090055e10000001a3cd08de2f08fbde80000000000000000000000000000000070402de90040a0e1000090e50150a0e140d04de2", "ffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffff00000000000000000000000000000000ffffffffffffffffffffffffffffffffffffffff", 32, "00000000", "00000000", ""},
+        {"compactChunkConsumer2", EWriteKind::CHUNK_BASE, "0000000a084094e5080094e5000050e30000001a000000eaffff7f7fffff7fff0000000000000000040094e50c1090e5010054e10000001a0040a0e1040090e50c1090e5", "000000ffffffffffffffffffffffffff000000ff000000ffffffffffffffffff00000000ffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffff", 32, "00000000", "00000000", ""},
+        {"compactChunkConsumer3", EWriteKind::CHUNK_BASE, "000000eb0400a0e100f020e3000000eb28d08de20400a0e1f047bde8000000ea00000000000000000000000000000000f119760589feffff000000000000000000000000", "000000ffffffffffffffffff000000ffffffffffffffffffffffffff000000ff00000000000000000000000000000000ffffffffffffffff000000000000000000000000", 32, "00000000", "00000000", ""},
+        {"compactChunkConsumer4", EWriteKind::CHUNK_BASE, "32ff2fe10000e0e3112c85e20010a0e1f00dc2e10600a0e110d08de2f087bde80000000000002041f04f2de90360a0e10290a0e1068b2ded5cd04de2a0208de298509de5", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", 32, "00000000", "00000000", ""},
+        {"transparentLeavesDefault", EWriteKind::BYTES, "c00084e50d00a0e1000000eb008a1fed00101fe51a8a84ed6c80c4e56d60c4e56f80c4e56e80c4e55481c4e5b561c4e56e0f84e27060c4e5000000fa5381c4e55a8ac4ed", "ffffffffffffffff000000ff00ff7fff00f07fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffff", 32, "6f80c4e5", "ffffffff", "6f60c4e5"},
+        {"fancyGraphicsDefault", EWriteKind::BYTES, "0d00a0e1000000eb008a1fed00101fe51a8a84ed6c80c4e56d60c4e56f80c4e56e80c4e55481c4e5b561c4e56e0f84e27060c4e5000000fa5381c4e55a8ac4ed5b8a84ed", "ffffffff000000ff00ff7fff00f07fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffff", 32, "6e80c4e5", "ffffffff", "6e60c4e5"},
+        {"fancySkiesDefault", EWriteKind::BYTES, "000000eb008a1fed00101fe51a8a84ed6c80c4e56d60c4e56f80c4e56e80c4e55481c4e5b561c4e56e0f84e27060c4e5000000fa5381c4e55a8ac4ed5b8a84ed7761c4e5", "000000ff00ff7fff00f07fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffff", 32, "5481c4e5", "ffffffff", "5461c4e5"},
+        {"ignoreSavedFancyGraphics", EWriteKind::BYTES, "000000ea00101fe50700a0e1000000eb000050e30000000a6e1084e20600a0e1000000eb000000ea00101fe50700a0e1000000eb000050e30000000a6f1084e20600a0e1", "000000ff00f07fffffffffff000000ffffffffff000000ffffffffffffffffff000000ff000000ff00f07fffffffffff000000ffffffffff000000ffffffffffffffffff", 32, "000000eb", "000000ff", "00f020e3"},
+        {"ignoreSavedTransparentLeaves", EWriteKind::BYTES, "000000ea00101fe50700a0e1000000eb000050e30000000a6f1084e20600a0e1000000eb000000ea00101fe50700a0e1000000eb000050e30000000a551f84e20600a0e1", "000000ff00f07fffffffffff000000ffffffffff000000ffffffffffffffffff000000ff000000ff00f07fffffffffff000000ffffffffff000000ffffffffffffffffff", 32, "000000eb", "000000ff", "00f020e3"},
+        {"ignoreSavedFancySkies", EWriteKind::BYTES, "000000ea00101fe50700a0e1000000eb000050e30000000a551f84e20600a0e1000000eb000000ea00101fe50700a0e1000000eb000050e30000000a131e84e20600a0e1", "000000ff00f07fffffffffff000000ffffffffff000000ffffffffffffffffff000000ff000000ff00f07fffffffffff000000ffffffffff000000ffffffffffffffffff", 32, "000000eb", "000000ff", "00f020e3"},
+        {"bindGameplayUseToB", EWriteKind::CONTROL_BINDING, "04008de2000000fa18208de2261e8fe204008de2000000fa480ab0ee0020a0e10330a0e30510a0e10600a0e1000000eb04008de2000000fa18208de2931f8fe204008de2", "ffffffff000000ffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffff000000ffffffffff000000ffffffffffffffffffffffffff", 32, "0330a0e3", "ffffffff", "0130a0e3"},
+        {"bindGameplayDropToSyntheticL", EWriteKind::CONTROL_BINDING, "0d00a0e1000000fa04208de270108fe20d00a0e1000000fa480ab0ee0020a0e10130a0e30410a0e10500a0e1000000eb0d00a0e1000000fa04208de24c108fe20d00a0e1", "ffffffff000000ffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffff000000ffffffffff000000ffffffffffffffffffffffffff", 32, "0130a0e3", "ffffffff", "0330a0e3"},
+    };
+
+    inline const std::vector<TSignature> updateAnchorSignatures = {
+        {"startupBssEnd", FromHex("00001fe500101fe50020a0e3010050e1042080340000003a1eff2fe10000000000000000f7b50f000026009c2578641c002d05d0000000ea0068405dc007f5d12b2d02d0"), FromHex("00f07fff00f07fffffffffffffffffffffffffff000000ffffffffff0000000000000000ffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffff"), 32},
+        {"chunkInitializer", FromHex("50208de2911f8fe2000000fa00201fe500101fe50000a0e100001fe50010e0e30320e0e30330e0e3060080e8081080e20020a0e3f020c1e1101080e20120a0e3f020c1e1181080e2"), FromHex("ffffffffffffffff000000ff00f07fff00f07fffffffffff00f07fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"), 24},
+        {"inputHook", FromHex("0040a0e30810a0e10500a0e1000000eb0400a0e100f020e3dc02d0e1000050e300f020e30000000a160e85e238008de5140095e5084090e5000054e10000000a103094e538209de50810a0e10500a0e1000000eb0c0094e5000050e30000000a"), FromHex("ffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffff000000ffffffffffffffffff000000ff"), 48},
+        {"nativeHidHook", FromHex("780080e2000000eb161e85e2b80085e2000000eb000050e300f020e30000000a2030a0e318208de25e1f85e2b80085e218408de5000000eb00f020e300f020e3000000eb020050e300f020e30000000a000000eb000050e300f020e30000001a0810a0e30000a0e3000000eb020110e300f020e30000001a0110a0e30600a0e1"), FromHex("ffffffff000000ffffffffffffffffff000000ffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffff000000ffffffffffffffffff000000ff000000ffffffffffffffffff000000ffffffffffffffffff000000ffffffffffffffffff000000ffffffffffffffffff"), 64},
+        {"particleCall", FromHex("000000eb180094e5000000eb001090e5a01091e531ff2fe1000050e3440695150000001b180094e50110a0e36c0090e51d10c0e5180094e55c01d0e5000050e30000001a"), FromHex("000000ffffffffff000000ffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffff000000ff"), 32},
+        {"particleTick", FromHex("f04f2de90cd04de20080a0e10310a0e30000a0e304108de5801160e000008de5010188e0301290e501b0a0e1084091e50b0054e10000000a180094e5141094e5"), FromHex("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffff"), 0},
+        {"pickupTickLoop", FromHex("940298e5901298e50040a0e3010040e04001b0e10060a0130000000a900298e5045180e0000095e5001090e5081091e531ff2fe1000095e5001090e5101091e531ff2fe1000050e30000000a901298e5942298e5295e88e2040181e0020051e10000000a041080e2020051e10000000a013042e001c0a0e343015ce10130a0d1037042d0000000ca0130a0e104a091e40020a0e1049090e401c08ce200a082e547015ce1009083e5000000da047095e5040037e5000050e30000000a001090e5041091e531ff2fe1006087e5040095e5040040e2040085e5014044e2940298e5901298e5014084e2010040e04001a0e1040050e10000008a0cd08de2f08fbde8"), FromHex("ffffffffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffffffffffff000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffff"), 0},
+        {"accessoryShutdown", FromHex("10402de900401fe50000d4e5000050e30000000a00001fe5000000eb000000eb00001fe5000000eb00101fe50000e0e3080081e50c0081e2000000eb00001fe500f020e3000000eb0000a0e30000c4e51080bde8"), FromHex("ffffffff00f07fffffffffffffffffff000000ff00f07fff000000ff000000ff00f07fff000000ff00f07fffffffffffffffffffffffffff000000ff00f07fffffffffff000000ffffffffffffffffffffffffff"), 0},
+        {"accessoryStart", FromHex("70402de90060a0e1080041e2190050e300001f250140a0e10000002a00501fe500001fe50010d5e5000051e30000000a00001fe5000000eb000000eb060050e300f19f37000000ea00000000000000000000000000000000000000000000000000f020e3000000eb000050e300f020e30000000a0000d5e5000050e30000000a00001fe5000000eb00f020e300f020e3000000eb00001fe500f020e3000000ebff0004e20010a0e3000000eb0600a0e100f020e3000000eb0040a0e100001fe5000000eb021104e2000051e300001fb50400a0a17080bde8"), FromHex("ffffffffffffffffffffffffffffffff00f07fffffffffff000000ff00f07fff00f07fffffffffffffffffff000000ff00f07fff000000ff000000ffffffffffffffffff000000ff000000000000000000000000000000000000000000000000ffffffff000000ffffffffffffffffff000000ffffffffffffffffff000000ff00f07fff000000ffffffffffffffffff000000ff00f07fffffffffff000000ffffffffffffffffff000000ffffffffffffffffff000000ffffffffff00f07fff000000ffffffffffffffffff00f07fffffffffffffffffff"), 0},
+        {"accessoryStop", FromHex("00001fe50000d0e5000050e300001f051eff2f0110402de900001fe5000000eb000000eb00001fe5000000eb0000a0e31080bde8"), FromHex("00f07fffffffffffffffffff00f07fffffffffffffffffff00f07fff000000ff000000ff00f07fff000000ffffffffffffffffff"), 0},
+        {"accessoryStatus", FromHex("10402de9000000eb060050e300f19f37000000ea0000000000000000000000000000000000000000000000000100a0e31080bde80200a0e31080bde80000a0e3"), FromHex("ffffffff000000ffffffffffffffffff000000ff000000000000000000000000000000000000000000000000ffffffffffffffffffffffffffffffffffffffff"), 0},
+        {"accessoryStreaming", FromHex("10402de9000000eb040050e30100a0030000a0131080bde8"), FromHex("ffffffff000000ffffffffffffffffffffffffffffffffff"), 0},
+        {"threadEntry", FromHex("10402de90040a0e1000000eb000000eb000000eb042094e5d800c4e132ff2fe1001094e50c0094e531ff2fe1000000eb100094e5000050e30000001b1040bde80000a0e1090000ef"), FromHex("ffffffffffffffff000000ff000000ff000000ffffffffffffffffffffffffffffffffffffffffffffffffff000000ffffffffffffffffff000000ffffffffffffffffffffffffff"), 0},
+    };
+
+    inline const std::string updateControlsHex = "040058e32200002a162e85e2080092e584309fe5083183e000c093e5020b10e300c0a003020c10e302cb001200c083e5023cc0e300005ce3023bc31302cc00120c308311083082e5020c10e31000000a0f32c3e3083082e5a630a0e3f0c0d2e1930c0ce000005ce3ffc08cb24cc4a0e1b4c0c2e1f2c0d2e1930c0ce000005ce3ffc08cb24cc4a0e1b6c0c2e100c0a0e300c082e5140095e5000000ea00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
+    inline const std::string updatePickupHex = "14e09fe50000001a440695e5f04f2de90cd04de20080a0e1000000ea00000000";
+    inline const std::string updateAccessoryHex = "3f502de924519fe5080095e5000050e31000001a0100a0e3080085e510019fe5100085e50c019fe5140085e5185085e53800a0e300119fe5102085e2fc309fe50140e0e3080000ef0c0085e5020110e30010a013001085e53f50bde8000000ea30502de90040a0e1040094e5000050e31900001ac8009fe50000d0e5000050e30b00000a000000eb020050e30000000b000000eb000050e30500001a0000a0e30810a0e3000000eb0c0084e51950a0e3000000ea0150a0e3040094e5000050e30500001a7c009fe50010a0e30a0000ef015055e2f7ffff1ae2ffffea3090bde80000a0e31eff2fe110402de93c409fe50100a0e3040084e5000094e5000050e30400000a0020e0e30030e0e3240000ef000094e5230000ef0000a0e3000084e5040084e5080084e50c0084e5000000ea00000000000000000000000000000000000000000000000000e1f505";
+}
+
+========================================
+7. PATCH PIPELINE
+========================================
+    if (update) {
+        std::cout << "Update package: this replacement will override the installed update executable.\n";
+    }
+
+    auto workspace = CWorkspace(std::filesystem::temp_directory_path());
+    const auto &work = workspace.path();
+    std::filesystem::create_directory(work / "exefs");
+    auto seedDatabase = options.seedDatabase;
+    if (!options.seedFile.empty()) {
+        const auto seed = ReadFile(options.seedFile, 16);
+        if (seed.size() != 16) {
+            throw std::runtime_error("A raw title seed must be exactly 16 bytes");
+        }
+
+        auto database = TBytes(48);
+        Write32(database, 0, 1);
+        Write32(database, 16, static_cast<std::uint32_t>(metadata.titleId));
+        Write32(database, 20, static_cast<std::uint32_t>(metadata.titleId >> 32));
+        std::copy(seed.begin(), seed.end(), database.begin() + 24);
+        seedDatabase = work / "seeddb.bin";
+        WriteFile(seedDatabase, database);
+    } else if (seedDatabase.empty()) {
+        for (const auto &candidate : {input.parent_path() / "seeddb.bin", ExecutableDirectory() / "seeddb.bin"}) {
+            if (std::filesystem::is_regular_file(candidate)) {
+                seedDatabase = candidate;
+                break;
+            }
+        }
+    }
+
+    auto arguments = std::vector<std::string>{"-v", "-y", "-n", "0", "--exheader=" + PathText(work / "exheader.bin"),
+        "--exefsdir=" + PathText(work / "exefs")};
+    if ((options.bootstrapCia || options.exportComponents) && !options.dryRun) {
+        arguments.push_back("--romfs=" + PathText(work / "romfs.bin"));
+    }
+    if (!seedDatabase.empty()) {
+        seedDatabase = std::filesystem::canonical(seedDatabase);
+        if (!std::filesystem::is_regular_file(seedDatabase) || std::filesystem::file_size(seedDatabase) > 16 * 1024 * 1024) {
+            throw std::runtime_error("Invalid or oversized seed database");
+        }
+
+        arguments.push_back("--seeddb=" + PathText(seedDatabase));
+    }
+
+    arguments.push_back(PathText(input));
+    std::cout << "Decrypting, decompressing, and checking the input..." << std::endl;
+    const auto extraction = RunProcess(ctrtool, arguments);
+    CheckToolResult(extraction, "Input extraction", HashMarkers());
+    auto productMatch = std::smatch{};
+    if (!std::regex_search(extraction.output, productMatch, std::regex("Product code:[ \\t]+(KTR-[PU]-BD3[A-Z])"))) {
+        throw std::runtime_error("This is not a recognized Minecraft product-code family");
+    }
+
+    const auto productCode = productMatch[1].str();
+    const auto experimentalUsaBase = productCode == "KTR-P-BD3E" && !update && options.allowSimilar;
+    const auto usaUpdatePackage = productCode == "KTR-U-BD3E" && update;
+    if (productCode.back() == 'E' && !experimentalUsaBase && !usaUpdatePackage) {
+        throw std::runtime_error(
+            "Unsupported USA package. The validated USA base requires --allow-similar; the USA 1.9.19 update "
+            "is accepted only when its exact executable fingerprint and structural profile match.");
+    }
+    if (productCode.back() != 'P' && !experimentalUsaBase && !usaUpdatePackage) {
+        throw std::runtime_error("Unverified Minecraft region/revision: " + productCode +
+            ". Only documented European BD3P profiles, the guarded USA base, and the exact USA 1.9.19 update are supported.");
+    }
+    const auto exheader = ReadFile(work / "exheader.bin");
+    if (Read64(exheader, 0x200) != applicationTitleId || Read64(exheader, 0x1c8) != metadata.titleId ||
+        Read64(exheader, 0x230) != ((metadata.titleId >> 8) & 0xffffff) ||
+        productCode[4] != (update ? 'U' : 'P')) {
+        throw std::runtime_error("Title identity or save-data mapping is inconsistent");
+    }
+
+    const auto originalCode = ReadFile(work / "exefs/code.bin");
+    const auto icon = ReadFile(work / "exefs/icon.bin");
+    const auto snakeOnly = (Read32(icon, 0x2028) & 0x1000U) != 0;
+    std::cout << "Scanning and checking the complete patch profile..." << std::endl;
+    const auto patched = PatchGame(originalCode, exheader, icon,
+        options.allowSimilar, options.controlMode, options.enableOverlay);
+    std::cout << patched.report;
+    if (options.dryRun) {
+        std::cout << "Dry run passed. No replacement files were written.\n";
+        return;
+    }
+
+    if (patched.exheader.size() != 0x800) {
+        throw std::runtime_error("Patched extended header has an unexpected size");
+    }
+
+    const auto ipsPatch = CreateIpsPatch(originalCode, patched.code, patched.ipsOverwriteRanges);
+    if (ApplyIpsPatch(originalCode, ipsPatch) != patched.code) {
+        throw std::runtime_error("Generated IPS did not reproduce the patched executable");
+    }
+
+    const auto bootstrapHash = options.bootstrapCia ?
+        BuildBootstrapCia(work, ctrtool, makerom, productCode, metadata, originalCode, patched) : std::string{};
+    if (Sha256File(input) != inputHash) {
+        throw std::runtime_error("Input CIA changed while the patcher was running");
+    }
+
+    const auto codeHash = Sha256(patched.code);
+    const auto ipsHash = Sha256(ipsPatch);
+
+========================================
+8. USA UPDATE FIXTURE
+========================================
+code.bin                            9674752 bytes
+exheader.bin                        2048 bytes
+USA_update_icon.bin                 14016 bytes
+
+========================================
+9. UPDATE EXECUTABLE HASH
+========================================
+7e58f876a531428b484a4a71bdca364413ce86c6bb63250ca375605e41f260f0  testing_files/update/code.bin
+
+========================================
+10. EXISTING BUILD TESTS
+========================================
+Test project /Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build
+Could not find executable /Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/controlSettingsTests
+Looked in the following places:
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Release/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Release/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Debug/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Debug/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/MinSizeRel/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/MinSizeRel/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/RelWithDebInfo/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/RelWithDebInfo/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Deployment/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Deployment/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Development/controlSettingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Development/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Release/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Release/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Debug/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Debug/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/MinSizeRel/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/MinSizeRel/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/RelWithDebInfo/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/RelWithDebInfo/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Deployment/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Deployment/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Development/controlSettingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Development/controlSettingsTests
+  Test #1: runtimeControlSettings
+Could not find executable /Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/settingsTests
+Looked in the following places:
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Release/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Release/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Debug/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Debug/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/MinSizeRel/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/MinSizeRel/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/RelWithDebInfo/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/RelWithDebInfo/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Deployment/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Deployment/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Development/settingsTests
+/Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Development/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Release/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Release/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Debug/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Debug/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/MinSizeRel/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/MinSizeRel/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/RelWithDebInfo/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/RelWithDebInfo/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Deployment/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Deployment/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Development/settingsTests
+Users/alisonrinder/MC-O3DS-Test/3DSMinecraft-USA/build/Development/settingsTests
+  Test #2: extendedSettings
+  Test #3: usaBasePatchProfile
+
+Total Tests: 3
+
+========================================
+11. GIT STATUS
+========================================
+ m community/numc3ds
+ M src/core/Platform.cpp
+
+========================================
+INSPECTION COMPLETE
+========================================
