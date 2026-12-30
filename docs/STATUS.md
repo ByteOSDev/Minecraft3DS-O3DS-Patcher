@@ -33,20 +33,19 @@ Changing only the CIA TMD or ticket is insufficient. A real standalone CIA build
 
 | Target | Status |
 |---|---|
-| USA base | Fingerprinted; exact Old-3DS executable profile and patch validation still required |
-| USA official update | Fingerprinted; exact profile and compatibility patch not implemented |
-| USA community 1.10 | Not supported yet; depends on the official USA update path |
-| Separate title packaging | Identity and output layout defined; CIA metadata re-identification not implemented |
+| USA base | Exact Old-3DS profile and IPS round-trip checks pass in fixture CI; no hardware validation yet |
+| USA 1.9.19 official update | Exact USA executable fingerprint, structural guards, and IPS round-trip pass in fixture CI; no CIA/hardware validation yet |
+| USA community 1.10 (NuMC3DS) | Upstream b2333 source pinned; build/staging integration added; merged IPS must pass conflict checks and hardware testing |
+| Separate title packaging | Standalone builder implemented with metadata/ExHeader/content checks; full real-CIA validation and hardware testing remain |
 | EUR base/update | Upstream project documents EUR support; not a USA compatibility guarantee |
 | Experimental concatenated IPS | Known to crash; diagnostics only |
 
 ## Development path
 
-1. Validate the exact USA base/update fingerprints from the first-run reports.
-2. Develop and test revision-specific Old-3DS compatibility changes; stop on any unknown fingerprint.
-3. Build a separate CIA under the dedicated Old 3DS Edition title ID, consistently updating all required identities and metadata.
-4. Verify the built CIA's title ID, content structure, and hashes before installation.
-5. Test installation and launch on Original 3DS hardware without touching the retail title's Luma directory.
-6. Add the community 1.10 profile only after the official USA 1.9.19 path is proven.
+1. Build and verify the separate-title USA base CIA from local components.
+2. Build and verify the separate-title USA 1.9.19 update CIA using the exact supported executable profile.
+3. Build NuMC3DS b2333 against the same stock USA update code.bin and merge its IPS with the compatibility IPS; stop on conflicts.
+4. Verify the generated CIA metadata/content and the staged LayeredFS directory.
+5. Test base first, then the 1.9 update, then the 1.10 community update on Original 3DS hardware.
 
 No installable USA CIA should be generated until the exact profile and packaging checks pass.
