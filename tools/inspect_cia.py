@@ -20,10 +20,12 @@ from pathlib import Path
 BASE_IDS = {
     0x00040000001B8700: ("USA", "base"),
     0x000400000017CA00: ("EUR", "base"),
+    0x000400000F4D434F: ("USA", "base"),
 }
 UPDATE_IDS = {
     0x0004000E001B8700: ("USA", "update"),
     0x0004000E0017CA00: ("EUR", "update"),
+    0x0004000E0F4D434F: ("USA", "update"),
 }
 KNOWN_IDS = {**BASE_IDS, **UPDATE_IDS}
 
