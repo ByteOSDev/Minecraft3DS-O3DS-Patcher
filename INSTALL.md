@@ -50,13 +50,14 @@ The launcher checks GitHub's `main` branch first. If a newer commit exists and y
 
 1. Click **BROWSE** beside **BASE GAME CIA** and select your own dumped North American Minecraft base-game CIA.
 2. Click **BROWSE** beside **OFFICIAL UPDATE CIA** and select your own dumped North American official update CIA.
-3. Click **START PREFLIGHT**.
+3. If your CIA requires a seed database, select it in **SEED DATABASE (OPTIONAL)**. The file remains on your computer and is passed to the local extraction tool.
+4. Click **START PREFLIGHT**.
 
 The file picker lets you navigate to wherever your CIA files are stored. The patcher checks the CIA title IDs and uses `ctrtool` to extract the executable temporarily to calculate its fingerprint. If `ctrtool` is missing, the log displays a **FIX CTRTOOL** button. Click it to download the official Project_CTR v1.3.0 binary; the installer verifies the archive's SHA-256 checksum and places the executable in this project's `tools/` folder. No administrator password is required.
 
 ## 5. Find the reports
 
-Reports are saved in:
+Use **OPEN REPORTS** in the window to open the report folder. Reports are saved in:
 
 ```text
 build/reports/
