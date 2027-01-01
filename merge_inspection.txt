@@ -1,0 +1,309 @@
+=== MERGE IPS ===
+#!/usr/bin/env python3
+"""Safely merge IPS patches that were each built against the same original code.bin."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import sys
+from pathlib import Path
+
+IPS_LIMIT = 0x1000000
+EOF_OFFSET = 0x454F46
+
+
+def parse_ips(data: bytes) -> dict[int, int]:
+    if not data.startswith(b"PATCH"):
+        raise ValueError("IPS file is missing the PATCH header")
+    position = 5
+    writes: dict[int, int] = {}
+    ended = False
+    while position < len(data):
+        if data[position:position + 3] == b"EOF":
+            position += 3
+            ended = True
+            break
+        if position + 5 > len(data):
+            raise ValueError("Truncated IPS record header")
+        offset = int.from_bytes(data[position:position + 3], "big")
+        length = int.from_bytes(data[position + 3:position + 5], "big")
+        position += 5
+        if length:
+            if position + length > len(data):
+                raise ValueError("Truncated IPS record data")
+            payload = data[position:position + length]
+            position += length
+        else:
+            if position + 3 > len(data):
+                raise ValueError("Truncated IPS RLE record")
+            run_length = int.from_bytes(data[position:position + 2], "big")
+            value = data[position + 2]
+            position += 3
+            if not run_length:
+                raise ValueError("IPS RLE record has zero length")
+            payload = bytes((value,)) * run_length
+        if offset + len(payload) > IPS_LIMIT:
+            raise ValueError("IPS record exceeds the 24-bit address space")
+        for index, value in enumerate(payload):
+            address = offset + index
+            previous = writes.get(address)
+            if previous is not None and previous != value:
+                raise ValueError(f"IPS file contains conflicting writes at 0x{address:X}")
+            writes[address] = value
+    if not ended:
+        raise ValueError("IPS file has no EOF marker")
+    if position != len(data):
+        raise ValueError("IPS truncation extensions or trailing data are not supported")
+    return writes
+
+
+def merge_ips(patches: list[tuple[str, bytes]]) -> dict[int, int]:
+    merged: dict[int, int] = {}
+    for name, data in patches:
+        patch_writes = parse_ips(data)
+        if not patch_writes:
+            raise ValueError(f"IPS patch contains no byte writes: {name}")
+        for address, value in patch_writes.items():
+            previous = merged.get(address)
+            if previous is not None and previous != value:
+                raise ValueError(
+                    f"Patch conflict at code+0x{address:X}: different bytes from {name}"
+                )
+            merged[address] = value
+    if not merged:
+        raise ValueError("No IPS writes were supplied")
+    return merged
+
+
+def encode_ips(writes: dict[int, int]) -> bytes:
+    if not writes:
+        raise ValueError("Cannot write an empty IPS patch")
+    output = bytearray(b"PATCH")
+    addresses = sorted(writes)
+    start = addresses[0]
+    data = bytearray((writes[start],))
+    previous = start
+    for address in addresses[1:]:
+        if address == previous + 1 and len(data) < 0xFFFF:
+            data.append(writes[address])
+        else:
+            if start == EOF_OFFSET:
+                raise ValueError("IPS cannot encode a record starting at the reserved EOF offset")
+            output.extend(start.to_bytes(3, "big"))
+            output.extend(len(data).to_bytes(2, "big"))
+            output.extend(data)
+            start = address
+            data = bytearray((writes[address],))
+        previous = address
+    if start == EOF_OFFSET:
+        raise ValueError("IPS cannot encode a record starting at the reserved EOF offset")
+    output.extend(start.to_bytes(3, "big"))
+    output.extend(len(data).to_bytes(2, "big"))
+    output.extend(data)
+    output.extend(b"EOF")
+    return bytes(output)
+
+
+def apply_ips(base: bytes, writes: dict[int, int]) -> bytes:
+    result = bytearray(base)
+    for address, value in writes.items():
+        if address >= len(result):
+            raise ValueError(
+                f"Patch address 0x{address:X} is outside code.bin ({len(result)} bytes)"
+            )
+        result[address] = value
+    return bytes(result)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base-code", type=Path, required=True,
+                        help="original code.bin used as the common patch base")
+    parser.add_argument("--patch", type=Path, action="append", required=True,
+                        help="IPS patch; repeat for each compatible patch")
+    parser.add_argument("--output", type=Path, required=True, help="merged code.ips output")
+    parser.add_argument("--patched-code", type=Path,
+                        help="optional fully patched code.bin for auditing")
+    args = parser.parse_args()
+    try:
+        if not args.base_code.is_file():
+            raise FileNotFoundError(f"Base executable not found: {args.base_code}")
+        if args.output.exists():
+            raise FileExistsError(f"Refusing to overwrite: {args.output}")
+        if args.patched_code and args.patched_code.exists():
+            raise FileExistsError(f"Refusing to overwrite: {args.patched_code}")
+        if args.output.resolve() == args.base_code.resolve() or (
+            args.patched_code and args.patched_code.resolve() == args.base_code.resolve()
+        ):
+            raise ValueError("Output paths must not replace the original code.bin")
+        patches = []
+        for path in args.patch:
+            if not path.is_file():
+                raise FileNotFoundError(f"IPS patch not found: {path}")
+            patches.append((str(path), path.read_bytes()))
+        writes = merge_ips(patches)
+        base = args.base_code.read_bytes()
+        patched = apply_ips(base, writes)
+        encoded = encode_ips(writes)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_bytes(encoded)
+        if args.patched_code:
+            args.patched_code.parent.mkdir(parents=True, exist_ok=True)
+            args.patched_code.write_bytes(patched)
+        print(f"Merged {len(patches)} IPS patches: {len(writes)} byte writes")
+        print(f"IPS SHA-256: {hashlib.sha256(encoded).hexdigest()}")
+        print(f"Patched code.bin SHA-256: {hashlib.sha256(patched).hexdigest()}")
+        print(f"Output: {args.output}")
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+=== PACKAGER MERGE CALL ===
+7-import hashlib
+8-import os
+9-import shutil
+10-import sys
+11-import tempfile
+12-from pathlib import Path
+13-
+14-sys.path.insert(0, str(Path(__file__).resolve().parent))
+15:from merge_ips import apply_ips, encode_ips, merge_ips
+16-
+17-TARGET_TITLE_ID = "000400000F4D434F"
+18-USA_1919_CODE_SHA256 = "7e58f876a531428b484a4a71bdca364413ce86c6bb63250ca375605e41f260f0"
+19-
+20-
+21-def sha256(data: bytes) -> str:
+22-    return hashlib.sha256(data).hexdigest()
+23-
+--
+39-    if original_hash != USA_1919_CODE_SHA256:
+40-        raise ValueError(
+41-            "Wrong base executable: expected the validated USA 1.9.19 update code.bin "
+42-            f"({USA_1919_CODE_SHA256}), received {original_hash}"
+43-        )
+44-    if output.exists():
+45-        raise FileExistsError(f"Refusing to overwrite output folder: {output}")
+46-
+47:    writes = merge_ips([
+48-        (str(compatibility_ips), compatibility_ips.read_bytes()),
+49-        (str(community_ips), community_ips.read_bytes()),
+50-    ])
+51:    patched = apply_ips(original, writes)
+52-    merged_patch = encode_ips(writes)
+53-
+54-    # Validate the exact serialized artifact before staging any package files.
+55:    serialized_writes = merge_ips([("merged package IPS", merged_patch)])
+56-    if serialized_writes != writes:
+57-        raise ValueError("Merged IPS serialization changed the merged byte writes")
+58:    if apply_ips(original, serialized_writes) != patched:
+59-        raise ValueError("Merged IPS does not reproduce the validated patched executable")
+60-
+61-    output.parent.mkdir(parents=True, exist_ok=True)
+62-    with tempfile.TemporaryDirectory(prefix="numc3ds-stage-", dir=output.parent) as temp_name:
+63-        stage = Path(temp_name) / "package"
+64-        title_dir = stage / "luma" / "titles" / TARGET_TITLE_ID
+65-        title_dir.mkdir(parents=True)
+66-        (title_dir / "code.ips").write_bytes(merged_patch)
+=== MERGE TESTS ===
+import importlib.util
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).parents[1]
+SPEC = importlib.util.spec_from_file_location("merge_ips", ROOT / "tools" / "merge_ips.py")
+mod = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(mod)
+
+
+def ips_record(offset, data):
+    return b"PATCH" + offset.to_bytes(3, "big") + len(data).to_bytes(2, "big") + data + b"EOF"
+
+
+class MergeIpsTests(unittest.TestCase):
+    def test_parse_normal_record(self):
+        self.assertEqual(mod.parse_ips(ips_record(0x20, b"abc")),
+                         {0x20: ord("a"), 0x21: ord("b"), 0x22: ord("c")})
+
+    def test_parse_rle_record(self):
+        patch = b"PATCH" + (0x30).to_bytes(3, "big") + b"\0\0" + b"\0\x04Z" + b"EOF"
+        self.assertEqual(mod.parse_ips(patch), {0x30: ord("Z"), 0x31: ord("Z"),
+                                               0x32: ord("Z"), 0x33: ord("Z")})
+
+    def test_merge_disjoint_patches(self):
+        merged = mod.merge_ips([
+            ("one", ips_record(0x10, b"ab")),
+            ("two", ips_record(0x20, b"cd")),
+        ])
+        self.assertEqual(merged, {0x10: 97, 0x11: 98, 0x20: 99, 0x21: 100})
+
+    def test_identical_overlap_is_allowed(self):
+        merged = mod.merge_ips([
+            ("one", ips_record(0x10, b"abc")),
+            ("two", ips_record(0x11, b"b")),
+        ])
+        self.assertEqual(merged[0x11], ord("b"))
+
+    def test_conflicting_overlap_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Patch conflict"):
+            mod.merge_ips([
+                ("one", ips_record(0x10, b"abc")),
+                ("two", ips_record(0x11, b"X")),
+            ])
+
+    def test_encode_round_trip(self):
+        writes = {0x10: 0xAA, 0x11: 0xBB, 0x20: 0xCC}
+        self.assertEqual(mod.parse_ips(mod.encode_ips(writes)), writes)
+
+    def test_empty_patch_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "contains no byte writes"):
+            mod.merge_ips([("empty", b"PATCHEOF")])
+
+    def test_apply_rejects_out_of_bounds(self):
+        with self.assertRaisesRegex(ValueError, "outside code.bin"):
+            mod.apply_ips(b"1234", {4: 0xAA})
+
+    def test_rejects_trailing_data(self):
+        with self.assertRaisesRegex(ValueError, "trailing data"):
+            mod.parse_ips(ips_record(0x10, b"x") + b"extra")
+
+
+if __name__ == "__main__":
+    unittest.main()
+=== PACKAGE TESTS ===
+10-
+11-SPEC = importlib.util.spec_from_file_location("package_numc3ds", TOOLS / "package_numc3ds.py")
+12-mod = importlib.util.module_from_spec(SPEC)
+13-SPEC.loader.exec_module(mod)
+14-
+15:import merge_ips
+16-
+17-
+18-def ips_record(offset, data):
+19-    return b"PATCH" + offset.to_bytes(3, "big") + len(data).to_bytes(2, "big") + data + b"EOF"
+20-
+--
+40-
+41-    def test_packages_merged_patch_and_romfs(self):
+42-        output = self.root / "package"
+43-        mod.package(self.base, self.compat, self.community, output)
+44-        title = output / "luma" / "titles" / mod.TARGET_TITLE_ID
+45:        merged = merge_ips.parse_ips((title / "code.ips").read_bytes())
+46:        self.assertEqual(merge_ips.apply_ips(self.base.read_bytes(), merged), b"aXYdeZgh")
+47-        self.assertEqual((title / "romfs" / "numc3ds" / "native.bin").read_bytes(), b"module")
+48-        self.assertTrue((output / "PACKAGE-INFO.txt").is_file())
+49-
+50:    def test_rejects_conflicting_community_patch(self):
+51-        (self.community / "code.ips").write_bytes(ips_record(1, b"Q"))
+52-        output = self.root / "package"
+53:        with self.assertRaisesRegex(ValueError, "Patch conflict"):
+54-            mod.package(self.base, self.compat, self.community, output)
+55-        self.assertFalse(output.exists())
+56-
+57-    def test_rejects_empty_compatibility_patch(self):
+58-        self.compat.write_bytes(b"PATCHEOF")
