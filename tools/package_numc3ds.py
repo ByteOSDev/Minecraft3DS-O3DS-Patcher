@@ -12,14 +12,51 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from merge_ips import apply_ips, encode_ips, merge_ips
+from merge_ips import apply_ips, encode_ips, merge_ips, parse_ips
 
 TARGET_TITLE_ID = "000400000F4D434F"
 USA_1919_CODE_SHA256 = "7e58f876a531428b484a4a71bdca364413ce86c6bb63250ca375605e41f260f0"
 
+# Explicit, package-only resolution for the known map-radius overlap:
+# USA compatibility requests 0x18; the Old-3DS NuMC3DS patch requests 0x30.
+MAP_UPDATE_RADIUS_OFFSET = 0x62C498
+MAP_UPDATE_RADIUS_ORIGINAL = 0x50
+MAP_UPDATE_RADIUS_USA = 0x18
+MAP_UPDATE_RADIUS_NUMC3DS = 0x30
+
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def merge_package_writes(
+    original: bytes,
+    compatibility_writes: dict[int, int],
+    community_writes: dict[int, int],
+) -> dict[int, int]:
+    """Merge package patches, allowing only the verified map-radius policy overlap."""
+    merged = dict(compatibility_writes)
+    for address, value in community_writes.items():
+        previous = merged.get(address)
+        if previous is None or previous == value:
+            merged[address] = value
+            continue
+        if address != MAP_UPDATE_RADIUS_OFFSET:
+            raise ValueError(
+                f"Patch conflict at code+0x{address:X}: different bytes from NuMC3DS"
+            )
+        if address >= len(original) or original[address] != MAP_UPDATE_RADIUS_ORIGINAL:
+            raise ValueError(
+                "Known mapUpdateRadius overlap has an unexpected original byte; "
+                "refusing the package-specific resolution"
+            )
+        if previous != MAP_UPDATE_RADIUS_USA or value != MAP_UPDATE_RADIUS_NUMC3DS:
+            raise ValueError(
+                "Known mapUpdateRadius overlap has unexpected patch values; "
+                "expected USA 0x18 and NuMC3DS 0x30"
+            )
+        merged[address] = MAP_UPDATE_RADIUS_NUMC3DS
+    return merged
 
 
 def package(base_code: Path, compatibility_ips: Path, community_build: Path, output: Path) -> Path:
@@ -44,10 +81,11 @@ def package(base_code: Path, compatibility_ips: Path, community_build: Path, out
     if output.exists():
         raise FileExistsError(f"Refusing to overwrite output folder: {output}")
 
-    writes = merge_ips([
-        (str(compatibility_ips), compatibility_ips.read_bytes()),
-        (str(community_ips), community_ips.read_bytes()),
-    ])
+    compatibility_data = compatibility_ips.read_bytes()
+    community_data = community_ips.read_bytes()
+    compatibility_writes = merge_ips([("USA compatibility IPS", compatibility_data)])
+    community_writes = merge_ips([("NuMC3DS community IPS", community_data)])
+    writes = merge_package_writes(original, compatibility_writes, community_writes)
     patched = apply_ips(original, writes)
     merged_patch = encode_ips(writes)
 
@@ -69,11 +107,12 @@ def package(base_code: Path, compatibility_ips: Path, community_build: Path, out
             "NuMC3DS 1.10 / Old 3DS LayeredFS package\n"
             f"Target application title ID: {TARGET_TITLE_ID}\n"
             f"Source USA 1.9.19 code.bin SHA-256: {original_hash}\n"
-            f"Compatibility IPS SHA-256: {sha256(compatibility_ips.read_bytes())}\n"
-            f"NuMC3DS IPS SHA-256: {sha256(community_ips.read_bytes())}\n"
+            f"Compatibility IPS SHA-256: {sha256(compatibility_data)}\n"
+            f"NuMC3DS IPS SHA-256: {sha256(community_data)}\n"
             f"Merged IPS SHA-256: {sha256(merged_patch)}\n"
             f"Patched executable SHA-256: {sha256(patched)}\n"
             f"IPS byte writes: {len(writes)}\n"
+            "Map-radius overlap: retained NuMC3DS Old-3DS value 0x30 after exact source-byte checks.\n"
             "\n"
             "Copy the luma/ folder to the SD card after installing the matching separate-title base and update CIAs.\n"
             "The package was checked for IPS write conflicts; hardware compatibility is not implied.\n"
@@ -98,7 +137,7 @@ def main() -> int:
         result = package(args.base_code, args.compat_ips, args.community_build, args.output)
         print(f"NuMC3DS LayeredFS package created: {result}")
         print(f"Target title directory: luma/titles/{TARGET_TITLE_ID}/")
-        print("IPS merge passed: no conflicting byte writes.")
+        print("IPS merge passed: only the explicitly validated map-radius overlap was resolved.")
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
