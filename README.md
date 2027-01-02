@@ -23,7 +23,7 @@ The intended output is a separate HOME Menu application:
 
 The original USA title IDs are only used to identify the input CIAs. The new build must not install as or write patches into retail title ID `00040000001B8700`. This isolates it from other patchers that target the retail title.
 
-`install_target.py` defines the dedicated identity and guarded ExHeader retargeting. `tools/build_cia.py` now packages locally patched components into a separate-title base or update CIA and checks the generated TMD, ticket, ExHeader, and extracted content hashes. See [`docs/CIA_BUILD.md`](docs/CIA_BUILD.md). The builder has not yet been validated against complete real USA CIA components or on an Original 3DS; the desktop GUI does not yet orchestrate the full build.
+`install_target.py` defines the dedicated identity and guarded ExHeader retargeting. `tools/build_cia.py` now packages locally patched components into a separate-title base or update CIA and checks the generated TMD, ticket, ExHeader, and extracted content hashes. See [`docs/CIA_BUILD.md`](docs/CIA_BUILD.md). The builder now has a GUI-driven orchestration path that exports patched base/update components, applies the conflict-checked NuMC3DS merged update IPS, builds both separate-title CIA files, and runs structural round-trip verification. It has not yet been validated on an Original 3DS.
 
 The USA 1.9.19 update profile is pinned to an exact executable SHA-256 and uses the same structural/IPS checks as the fixture test. The USA 1.10 community integration is documented in [`docs/NUMC3DS_1_10.md`](docs/NUMC3DS_1_10.md); it uses the upstream NuMC3DS source as a pinned submodule in the companion `3DSMinecraft-USA` repository and rejects conflicting IPS writes.
 
@@ -44,7 +44,7 @@ On Windows, use `py run.py` if `python3` is unavailable. The app requires Python
 
 Choose your own dumped USA base CIA and official USA update CIA, then press **Start Preflight**. The app validates title IDs, extracts executable fingerprints with local `ctrtool`, optionally accepts a local seed database for encrypted inputs, and writes reports to `build/reports/`. **OPEN REPORTS** opens that folder.
 
-**Start currently performs preflight only.** The separate-title CIA packaging stage exists as a standalone command-line tool, but the USA update profile and complete desktop-to-CIA workflow still need validation and hardware testing.
+**START PREFLIGHT** performs metadata and executable checks. **BUILD CIA PAIR** runs the separate-title workflow: it uses the selected local USA patcher executable to export base/update components, applies the merged NuMC3DS IPS from the selected package folder to the exact USA 1.9.19 update executable, then builds and verifies both separate-title CIA files. Select the USA patcher executable from the companion repository's `build/mc3ds-patcher` and the existing `old3ds-package-mapradius` package folder. Outputs go to `build/old-3ds-edition/`. Existing outputs are never overwritten.
 
 If `ctrtool` is missing, the GUI reveals **FIX CTRTOOL**. It downloads the official Project_CTR v1.3.0 release, verifies its SHA-256 checksum, and installs it into this checkout's `tools/` folder.
 

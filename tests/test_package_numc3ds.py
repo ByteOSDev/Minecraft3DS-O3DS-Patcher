@@ -47,10 +47,58 @@ class PackageNuMCTests(unittest.TestCase):
         self.assertEqual((title / "romfs" / "numc3ds" / "native.bin").read_bytes(), b"module")
         self.assertTrue((output / "PACKAGE-INFO.txt").is_file())
 
+    def test_package_resolves_only_verified_map_radius_overlap(self):
+        offset = mod.MAP_UPDATE_RADIUS_OFFSET
+        original = bytearray(offset + 1)
+        original[offset] = mod.MAP_UPDATE_RADIUS_ORIGINAL
+        self.base.write_bytes(original)
+        mod.USA_1919_CODE_SHA256 = mod.sha256(bytes(original))
+        self.compat.write_bytes(ips_record(offset, bytes([mod.MAP_UPDATE_RADIUS_USA])))
+        (self.community / "code.ips").write_bytes(
+            ips_record(offset, bytes([mod.MAP_UPDATE_RADIUS_NUMC3DS]))
+        )
+
+        output = self.root / "package-map-radius"
+        mod.package(self.base, self.compat, self.community, output)
+
+        title = output / "luma" / "titles" / mod.TARGET_TITLE_ID
+        writes = merge_ips.parse_ips((title / "code.ips").read_bytes())
+        self.assertEqual(writes[offset], mod.MAP_UPDATE_RADIUS_NUMC3DS)
+        self.assertIn("retained NuMC3DS Old-3DS value 0x30", (output / "PACKAGE-INFO.txt").read_text())
+
+    def test_map_radius_overlap_rejects_wrong_original_byte(self):
+        offset = mod.MAP_UPDATE_RADIUS_OFFSET
+        original = bytearray(offset + 1)
+        original[offset] = 0x51
+        with self.assertRaisesRegex(ValueError, "unexpected original byte"):
+            mod.merge_package_writes(
+                bytes(original),
+                {offset: mod.MAP_UPDATE_RADIUS_USA},
+                {offset: mod.MAP_UPDATE_RADIUS_NUMC3DS},
+            )
+
+    def test_map_radius_overlap_rejects_unexpected_patch_values(self):
+        offset = mod.MAP_UPDATE_RADIUS_OFFSET
+        original = bytearray(offset + 1)
+        original[offset] = mod.MAP_UPDATE_RADIUS_ORIGINAL
+        with self.assertRaisesRegex(ValueError, "unexpected patch values"):
+            mod.merge_package_writes(bytes(original), {offset: 0x19}, {offset: 0x30})
+
+    def test_other_conflicting_address_is_still_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Patch conflict"):
+            mod.merge_package_writes(b"abcdefgh", {1: ord("X")}, {1: ord("Q")})
+
     def test_rejects_conflicting_community_patch(self):
         (self.community / "code.ips").write_bytes(ips_record(1, b"Q"))
         output = self.root / "package"
         with self.assertRaisesRegex(ValueError, "Patch conflict"):
+            mod.package(self.base, self.compat, self.community, output)
+        self.assertFalse(output.exists())
+
+    def test_rejects_empty_compatibility_patch(self):
+        self.compat.write_bytes(b"PATCHEOF")
+        output = self.root / "package"
+        with self.assertRaisesRegex(ValueError, "contains no byte writes"):
             mod.package(self.base, self.compat, self.community, output)
         self.assertFalse(output.exists())
 

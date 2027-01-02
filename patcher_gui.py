@@ -18,6 +18,7 @@ from tkinter import filedialog, messagebox, ttk
 
 ROOT = Path(__file__).resolve().parent
 INSPECTOR = ROOT / "tools" / "inspect_cia.py"
+CIA_WORKFLOW = ROOT / "tools" / "build_from_gui.py"
 TOOLS = ROOT / "tools"
 OUTPUT = ROOT / "build" / "reports"
 USA_BASE = "00040000001B8700"
@@ -38,11 +39,13 @@ class PatcherApp:
     def __init__(self, root: tk.Tk, startup_message: str | None = None) -> None:
         self.root = root
         self.root.title("MC3DS / O3DS PATCHER")
-        self.root.geometry("920x690")
+        self.root.geometry("920x760")
         self.root.minsize(780, 600)
         self.base_path = tk.StringVar()
         self.update_path = tk.StringVar()
         self.seeddb_path = tk.StringVar()
+        self.patcher_path = tk.StringVar()
+        self.package_path = tk.StringVar()
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.busy = False
         self.startup_message = startup_message
@@ -85,12 +88,17 @@ class PatcherApp:
         self._file_row(files, "BASE GAME CIA", self.base_path, self._browse_base)
         self._file_row(files, "OFFICIAL UPDATE CIA", self.update_path, self._browse_update)
         self._file_row(files, "SEED DATABASE (OPTIONAL)", self.seeddb_path, self._browse_seeddb)
+        self._file_row(files, "USA PATCHER EXECUTABLE", self.patcher_path, self._browse_patcher)
+        self._file_row(files, "NuMC3DS PACKAGE FOLDER", self.package_path, self._browse_package)
 
         actions = ttk.Frame(outer)
         actions.pack(fill="x", pady=(0, 14))
         self.start_button = ttk.Button(actions, text="▶   START PREFLIGHT", style="Start.TButton",
                                         command=self._start)
         self.start_button.pack(side="left")
+        self.build_cia_button = ttk.Button(actions, text="BUILD CIA PAIR", style="Start.TButton",
+                                           command=self._build_cia_pair)
+        self.build_cia_button.pack(side="left", padx=(10, 0))
         ttk.Label(actions, text="Select both USA CIA files to begin.",
                   style="Muted.TLabel").pack(side="left", padx=14)
         self.open_reports_button = ttk.Button(actions, text="OPEN REPORTS", command=self._open_reports)
@@ -120,7 +128,9 @@ class PatcherApp:
         self._log("MC3DS O3DS PATCHER / INITIAL DEVELOPMENT BUILD", "info")
         self._log("Choose your own dumped USA base CIA and official update CIA.")
         self._log("An optional local seed database can be selected for encrypted inputs.")
-        self._log("This build validates the pair and fingerprints code; patch generation is not ready.", "warn")
+        self._log("Preflight checks the selected USA base/update pair.", "info")
+        self._log("BUILD CIA PAIR exports verified components, applies the merged NuMC3DS update IPS,", "warn")
+        self._log("then builds and round-trip verifies the separate-title base and update CIAs.", "warn")
         if self.startup_message:
             tag = "good" if self.startup_message.startswith("GitHub check: already") or self.startup_message.startswith("Updated from GitHub") else "warn"
             self._log(self.startup_message, tag)
@@ -154,6 +164,16 @@ class PatcherApp:
     def _browse_update(self) -> None:
         self._browse(self.update_path, "Select USA Minecraft official update CIA")
 
+    def _browse_patcher(self) -> None:
+        path = filedialog.askopenfilename(title="Select built mc3ds-patcher executable")
+        if path:
+            self.patcher_path.set(path)
+
+    def _browse_package(self) -> None:
+        path = filedialog.askdirectory(title="Select the conflict-checked NuMC3DS package folder")
+        if path:
+            self.package_path.set(path)
+
     def _browse_seeddb(self) -> None:
         path = filedialog.askopenfilename(
             title="Select seed database (optional)",
@@ -181,6 +201,7 @@ class PatcherApp:
     def _set_busy(self, busy: bool) -> None:
         self.busy = busy
         self.start_button.configure(state="disabled" if busy else "normal")
+        self.build_cia_button.configure(state="disabled" if busy else "normal")
         if busy:
             self.progress.start(10)
             self.state_label.configure(text="● RUNNING", fg=CYAN)
@@ -258,6 +279,52 @@ class PatcherApp:
         self.events.put(("complete", "Both USA CIA files passed metadata and executable extraction checks. "
                                      "Patch generation is not available in this development build."))
 
+
+    def _build_cia_pair(self) -> None:
+        if self.busy:
+            return
+        base = Path(self.base_path.get()).expanduser()
+        update = Path(self.update_path.get()).expanduser()
+        patcher = Path(self.patcher_path.get()).expanduser()
+        package = Path(self.package_path.get()).expanduser()
+        seed_text = self.seeddb_path.get().strip()
+        seeddb = Path(seed_text).expanduser() if seed_text else None
+        for label, path in (("USA base CIA", base), ("USA update CIA", update),
+                            ("USA patcher executable", patcher), ("NuMC3DS package folder", package)):
+            if not path.exists():
+                messagebox.showerror("Missing input", f"Select a valid {label}:\\n{path}")
+                return
+        if seeddb is not None and not seeddb.is_file():
+            messagebox.showerror("Missing seed database", f"Seed database does not exist:\\n{seeddb}")
+            return
+        if not CIA_WORKFLOW.is_file():
+            messagebox.showerror("Missing workflow", f"Cannot find {CIA_WORKFLOW}")
+            return
+        command = [sys.executable, str(CIA_WORKFLOW),
+                   "--base-cia", str(base.resolve()),
+                   "--update-cia", str(update.resolve()),
+                   "--usa-patcher", str(patcher.resolve()),
+                   "--package", str(package.resolve()),
+                   "--tools-dir", str(TOOLS)]
+        if seeddb is not None:
+            command.extend(["--seeddb", str(seeddb.resolve())])
+        self._set_busy(True)
+        self._log("Starting separate-title CIA pair build…", "info")
+        threading.Thread(target=self._cia_build_worker, args=(command,), daemon=True).start()
+
+    def _cia_build_worker(self, command: list[str]) -> None:
+        try:
+            run = subprocess.run(command, cwd=ROOT, text=True, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, check=False)
+            for line in run.stdout.splitlines():
+                self.events.put(("log", line, "normal"))
+            if run.returncode:
+                self.events.put(("cia_build_failed", f"CIA workflow stopped (exit {run.returncode})."))
+            else:
+                self.events.put(("cia_build_complete", "Both separate-title CIA files passed structural verification."))
+        except Exception as exc:
+            self.events.put(("cia_build_failed", f"CIA workflow failed: {exc}"))
+
     def _fix_ctrtool(self) -> None:
         if self.busy:
             return
@@ -302,6 +369,17 @@ class PatcherApp:
                     self._set_busy(False)
                     self._log(str(payload), "bad")
                     self.state_label.configure(text="● CHECK FAILED", fg=RED)
+                elif kind == "cia_build_failed":
+                    self._set_busy(False)
+                    self._log(str(payload), "bad")
+                    self.state_label.configure(text="● CIA BUILD FAILED", fg=RED)
+                elif kind == "cia_build_complete":
+                    self._set_busy(False)
+                    self._log(str(payload), "good")
+                    self.state_label.configure(text="● CIA PAIR VERIFIED", fg=GREEN)
+                    messagebox.showinfo("CIA pair verified",
+                        "Both separate-title CIA files passed structural checks.\\n\\n"
+                        "They have not yet been tested on an Original 3DS.")
                 elif kind == "complete":
                     self._set_busy(False)
                     self._log(str(payload), "warn")

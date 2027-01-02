@@ -60,7 +60,10 @@ def parse_ips(data: bytes) -> dict[int, int]:
 def merge_ips(patches: list[tuple[str, bytes]]) -> dict[int, int]:
     merged: dict[int, int] = {}
     for name, data in patches:
-        for address, value in parse_ips(data).items():
+        patch_writes = parse_ips(data)
+        if not patch_writes:
+            raise ValueError(f"IPS patch contains no byte writes: {name}")
+        for address, value in patch_writes.items():
             previous = merged.get(address)
             if previous is not None and previous != value:
                 raise ValueError(

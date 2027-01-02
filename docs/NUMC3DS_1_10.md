@@ -21,10 +21,20 @@ python3 -m venv .venv
 .venv/bin/python -m pip install pyelftools
 ```
 
-Use the original, locally extracted USA 1.9.19 update `code.bin` as the build's verification input:
+Use the original, locally extracted USA 1.9.19 update `code.bin` as the build's verification input. **Do not omit `BASE_CODE`**: without it, the upstream IPS builder skips original-byte checks for static patches and cannot filter unchanged bytes against the stock executable.
+
+On Linux:
 
 ```bash
 make PYTHON=.venv/bin/python BUILD_NUMBER=2333 BASE_CODE="/path/to/original-USA-update/code.bin"
+```
+
+On macOS with Homebrew GNU Make and FFmpeg 5:
+
+```bash
+PATH="$(brew --prefix ffmpeg@5)/bin:$PATH" gmake -j2 \
+  PYTHON=".venv/bin/python -I" BUILD_NUMBER=2333 \
+  BASE_CODE="/path/to/original-USA-update/code.bin"
 ```
 
 The build requires devkitPro/devkitARM with libctru and the host tools listed by the upstream project. The output folder is:
