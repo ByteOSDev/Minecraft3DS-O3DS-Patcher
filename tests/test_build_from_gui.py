@@ -38,6 +38,8 @@ class GuiWorkflowTests(unittest.TestCase):
             tools = root / "tools"
             package = root / "package"
             tools.mkdir()
+            (tools / "ctrtool").write_bytes(b"tool")
+            (tools / "makerom").write_bytes(b"tool")
             package.mkdir()
             base.write_bytes(b"base")
             update.write_bytes(b"update")
