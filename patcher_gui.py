@@ -39,7 +39,7 @@ class PatcherApp:
     def __init__(self, root: tk.Tk, startup_message: str | None = None) -> None:
         self.root = root
         self.root.title("MC3DS / O3DS PATCHER")
-        self.root.geometry("920x690")
+        self.root.geometry("920x760")
         self.root.minsize(780, 600)
         self.base_path = tk.StringVar()
         self.update_path = tk.StringVar()
