@@ -1,0 +1,1531 @@
+> MC3DS O3DS PATCHER / INITIAL DEVELOPMENT BUILD
+> Choose your own dumped USA base CIA and official update CIA.
+> An optional local seed database can be selected for encrypted inputs.
+> Preflight checks the selected USA base/update pair.
+> BUILD CIA PAIR exports verified components, applies the merged NuMC3DS update IPS,
+> then builds and round-trip verifies the separate-title base and update CIAs.
+> Starting separate-title CIA pair build…
+> error: Separate-title base CIA build failed with exit code 2
+> Hashing input CIA...
+> Input SHA-256: e6f65604a23bbcc8dda0db1d284262448b6240d5c99919eab09bc50cd8e9b0e4
+> Different CIA package. The executable still has to pass the profile checks.
+> Decrypting, decompressing, and checking the input...
+> Scanning and checking the complete patch profile...
+> Executable SHA-256: a4e5972ee52adfc316606f6edba7d19228eba0fe9e828d9584acc752c876650b
+> Profile: tested executable
+> Control mode: l-circle-pad
+> systemHeapMainArenaReservation_633c at code+0x633c
+> systemHeapSize_6340 at code+0x6340
+> systemHeapSize_6348 at code+0x6348
+> graphicsHeapAllocationSize_6528 at code+0x6528
+> graphicsHeapAllocatorCapacity_65bc at code+0x65bc
+> backgroundWorkerProcessor_23414 at code+0x23414
+> renderDistanceOptions_582364 at code+0x582364
+> residentChunkRadius_19a37c at code+0x19a37c
+> mapUpdateRadius_3924bc at code+0x3924bc
+> old3dsCompact25ChunkCoordinates_49d7c4 at code+0x49d7c4
+> old3dsCompact25ChunkCoordinates_49d800 at code+0x49d800
+> old3dsCompact25ChunkCoordinates_49d804 at code+0x49d804
+> old3dsCompact25ChunkCoordinates_49d810 at code+0x49d810
+> old3dsCompact25ChunkCoordinates_49d81c at code+0x49d81c
+> old3dsCompact25ChunkCoordinates_49d828 at code+0x49d828
+> old3dsCompact25ChunkCoordinates_49d834 at code+0x49d834
+> old3dsCompact25ChunkCoordinates_49d840 at code+0x49d840
+> old3dsCompact25ChunkCoordinates_49d84c at code+0x49d84c
+> old3dsCompact25ChunkCoordinates_49d858 at code+0x49d858
+> old3dsCompact25ChunkCoordinates_49d85c at code+0x49d85c
+> old3dsCompact25ChunkCoordinates_49d868 at code+0x49d868
+> old3dsCompact25ChunkCoordinates_49d874 at code+0x49d874
+> old3dsCompact25ChunkCoordinates_49d880 at code+0x49d880
+> old3dsCompact25ChunkCoordinates_49d88c at code+0x49d88c
+> old3dsCompact25ChunkCoordinates_49d898 at code+0x49d898
+> old3dsCompact25ChunkCoordinates_49d8a4 at code+0x49d8a4
+> old3dsCompact25ChunkCoordinates_49d8b0 at code+0x49d8b0
+> old3dsCompact25ChunkCoordinates_49d8bc at code+0x49d8bc
+> old3dsCompact25ChunkCoordinates_49d8c8 at code+0x49d8c8
+> old3dsCompact25ChunkCoordinates_49d8cc at code+0x49d8cc
+> old3dsCompact25ChunkCoordinates_49d8d8 at code+0x49d8d8
+> old3dsCompact25ChunkCoordinates_49d8e4 at code+0x49d8e4
+> old3dsCompact25ChunkCoordinates_49d8f0 at code+0x49d8f0
+> old3dsCompact25ChunkBase_b809c at code+0xb809c
+> old3dsCompact25ChunkBase_f2d30 at code+0xf2d30
+> old3dsCompact25ChunkBase_f3288 at code+0xf3288
+> old3dsCompact25ChunkBase_272580 at code+0x272580
+> old3dsCompact25ChunkBase_34109c at code+0x34109c
+> old3dsCompact25ChunkBase_369ae0 at code+0x369ae0
+> old3dsCompact25ChunkEnd_b7f20 at code+0xb7f20
+> old3dsCompact25ChunkEnd_f2c54 at code+0xf2c54
+> old3dsCompact25ChunkEnd_f2f60 at code+0xf2f60
+> old3dsCompact25ChunkEnd_340a94 at code+0x340a94
+> old3dsCompact25ChunkEnd_3698e4 at code+0x3698e4
+> old3dsCompact25ChunkRandomCount_2724f4 at code+0x2724f4
+> old3dsCompact25ChunkCompletionCount_773a8 at code+0x773a8
+> old3dsCirclePadCameraHook_8744 at code+0x8744
+> bindGameplayUseToB_26f6c8 at code+0x26f6c8
+> bindGameplayDropToSyntheticL_26dc18 at code+0x26dc18
+> initializeControlsLatchBss_44 at code+0x44
+> connectControllerAfterNativeHidSample_b608 at code+0xb608
+> defaultTransparentLeavesOff_394954 at code+0x394954
+> defaultFancyGraphicsOff_394958 at code+0x394958
+> defaultFancySkiesOff_39495c at code+0x39495c
+> ignoreSavedFancyGraphics_3965b4 at code+0x3965b4
+> ignoreSavedTransparentLeaves_3965d8 at code+0x3965d8
+> ignoreSavedFancySkies_3965fc at code+0x3965fc
+> tickPickupAnimationsWithLowGraphics_15e578 at code+0x15e578
+> Container B cancel uses a fresh press; opening releases cannot close containers.
+> Hook storage: code+0x580214
+> Pickup hook storage: code+0x580398
+> LayeredFS-safe text extent: code+0x5803b0
+> Pickup animations tick and expire with low graphics enabled.
+> Input latch: 0x8cb290 (16 bytes, no extra page)
+> Patched executable SHA-256: a1c746e9efbf8bd8d26deb5abe33e1944c9cfd579f8233239536d0166e3b5740
+> Done: /Users/alisonrinder/MC-O3DS-Test/Minecraft3DS-O3DS-Patcher/build/old-3ds-edition/mc3ds-gui-build-9crmpdss/base-components
+> Luma destination: /luma/titles/00040000001B8700/
+> code.ips SHA-256: 435c48a571396f18695917c48d47b73ee00b66daec61cb6fb32e478bd8e50d6a
+> Patched executable SHA-256: a1c746e9efbf8bd8d26deb5abe33e1944c9cfd579f8233239536d0166e3b5740
+> Report: /Users/alisonrinder/MC-O3DS-Test/Minecraft3DS-O3DS-Patcher/build/old-3ds-edition/mc3ds-gui-build-9crmpdss/base-components/report.txt
+> Hashing input CIA...
+> Input SHA-256: 4a8f834fa2f6f3cab246741da754eae3b530ad22faf690ca5f1f0d23337a3e57
+> Different CIA package. The executable still has to pass the profile checks.
+> Update package: this replacement will override the installed update executable.
+> Decrypting, decompressing, and checking the input...
+> Scanning and checking the complete patch profile...
+> Executable SHA-256: 7e58f876a531428b484a4a71bdca364413ce86c6bb63250ca375605e41f260f0
+> Profile: USA 1.9.19 v9.12.0 update exact USA profile match
+> Controls: stock USA controls; configurable controls UI is not included
+> systemHeapMainArenaReservation at code+0x55e4
+> systemHeapReservation at code+0x55e8
+> systemHeapAllocation at code+0x55f0
+> graphicsHeapAllocation at code+0x5754
+> graphicsHeapCapacity at code+0x57b8
+> backgroundWorkerProcessor at code+0x1a57c
+> initializationWorkerProcessor at code+0x12d374
+> residentChunkRadius at code+0x2266cc
+> mapUpdateRadius at code+0x62c498
+> neighborEntityLoopEnd at code+0xe759c
+> visibleEntityLoopEnd at code+0x2c74bc
+> chunkShuffleLoopEnd at code+0x4cde28
+> chunkLoadingLoopEnd at code+0x507480
+> chunkLoadingStageCount at code+0x999ac
+> chunkLoadingReadyThreshold at code+0x99bb4
+> localChunkTransitionThreshold at code+0xe8d7c
+> peerChunkTransitionThreshold at code+0xe8d8c
+> renderDistanceChoice1 at code+0x81aa64
+> renderDistanceChoice2 at code+0x81aa68
+> renderDistanceChoice3 at code+0x81aa6c
+> chunkLoadingProgressDivisor at code+0x99d6c
+> compactChunkCoordinate1 at code+0x6bbd18
+> compactChunkCoordinate2 at code+0x6bbd54
+> compactChunkCoordinate3 at code+0x6bbd58
+> compactChunkCoordinate4 at code+0x6bbd64
+> compactChunkCoordinate5 at code+0x6bbd70
+> compactChunkCoordinate6 at code+0x6bbd7c
+> compactChunkCoordinate7 at code+0x6bbd88
+> compactChunkCoordinate8 at code+0x6bbd94
+> compactChunkCoordinate9 at code+0x6bbda0
+> compactChunkCoordinate10 at code+0x6bbdac
+> compactChunkCoordinate11 at code+0x6bbdb0
+> compactChunkCoordinate12 at code+0x6bbdbc
+> compactChunkCoordinate13 at code+0x6bbdc8
+> compactChunkCoordinate14 at code+0x6bbdd4
+> compactChunkCoordinate15 at code+0x6bbde0
+> compactChunkCoordinate16 at code+0x6bbdec
+> compactChunkCoordinate17 at code+0x6bbdf8
+> compactChunkCoordinate18 at code+0x6bbe04
+> compactChunkCoordinate19 at code+0x6bbe10
+> compactChunkCoordinate20 at code+0x6bbe1c
+> compactChunkCoordinate21 at code+0x6bbe20
+> compactChunkCoordinate22 at code+0x6bbe2c
+> compactChunkCoordinate23 at code+0x6bbe38
+> compactChunkCoordinate24 at code+0x6bbe44
+> compactChunkConsumer1 at code+0xe76d4
+> compactChunkConsumer2 at code+0x2c7748
+> compactChunkConsumer3 at code+0x4ce360
+> compactChunkConsumer4 at code+0x5076c4
+> transparentLeavesDefault at code+0x530d98
+> fancyGraphicsDefault at code+0x530d9c
+> fancySkiesDefault at code+0x530da0
+> ignoreSavedFancyGraphics at code+0x533314
+> ignoreSavedTransparentLeaves at code+0x533338
+> ignoreSavedFancySkies at code+0x53335c
+> USA 1.9.19 profile: European-only runtime-controls payload omitted.
+> Configurable controls UI is not included in this USA update build.
+> Pickup animations tick and expire with low graphics enabled.
+> Deferred chunk builders are capped at four, retaining native retry and the separate immediate builder.
+> Nearby block edits use the existing priority rebuild queue instead of synchronous mesh generation.
+> Old meshes remain until completion; lighting and biome-color refreshes are retained.
+> Late frames poll one completed streaming job without starting another job on the main thread.
+> User Old 3DS testing confirmed reduced hitching in v0.4.14; v0.4.15 visual latency needs hardware testing.
+> FPS/debug overlay: in-game Off/FPS/Full selection, default Off.
+> Overlay reuses the stock frame-timer palette BSS without segment growth.
+> Locked heap free-list search can start at either end; allocation layout and coalescing are unchanged.
+> Four-byte-aligned allocations skip redundant per-block rounding; selection and commit remain exact.
+> Chunk streams share one thread-safe 16 KiB scratch buffer per decompression call.
+> Scratch ownership no longer aliases z_stream.total_in (v0.4.5 regression fixed).
+> Block lookup uses the cached chunk directly and retains the original cache-miss resolver.
+> The deterministic climate edge pass initializes only the final cell seed.
+> Record loading copies compressed slices directly into their destination strings.
+> Inflate writes into unshared spare string capacity when a full 16 KiB window fits.
+> Shared or smaller output buffers retain the original scratch-and-append path.
+> Inflate state and history allocation are reset between streams and freed once per call.
+> Raw chunk light reads use a direct path, retaining invalid-coordinate assertions.
+> Biome color randomness uses exact modulo-eight masking; color refreshes remain intact.
+> CLayer::NextInt uses exact masking for positive power-of-two bounds.
+> Both five-second startup presentation phases use half-second durations.
+> Patched payload end: code+0x818e58
+> Performance payload follows both bootstrap LayeredFS injection windows.
+> Patched executable SHA-256: cd7186530cc1f392f44d86b4cb0b9da52b9991904ac9fd64aec542d0d23246e0
+> Replacement targets the matching installed update.
+> Done: /Users/alisonrinder/MC-O3DS-Test/Minecraft3DS-O3DS-Patcher/build/old-3ds-edition/mc3ds-gui-build-9crmpdss/update-components
+> Luma destination: /luma/titles/00040000001B8700/
+> code.ips SHA-256: ab76653ba1145bf1528d4806b82c1ff2dd6c0d9fc38c5557f193e8caabec255a
+> Patched executable SHA-256: cd7186530cc1f392f44d86b4cb0b9da52b9991904ac9fd64aec542d0d23246e0
+> Report: /Users/alisonrinder/MC-O3DS-Test/Minecraft3DS-O3DS-Patcher/build/old-3ds-edition/mc3ds-gui-build-9crmpdss/update-components/report.txt
+> [ctrtool::CiaProcess LOG] Decrypting titlekey from ticket.
+> [ctrtool::CiaProcess ERROR] Signature for Ticket was invalid.
+> CiaHeader:
+> |- HeaderSize:      0x2020
+> |- Type:            Normal (0x0000)
+> |- FormatVersion:   Cia (0x0000)
+> |- CertificateSize: 0xa00
+> |- TicketSize:      0x350
+> |- TitleMetaSize:   0xb64
+> |- FooterSize:      0x3ac0
+> |- ContentSize:     0x21db0000
+> \- EnabledContent:
+>    |- 0x0000
+>    \- 0x0001
+> Certificate Chain:
+> |- Certificate 0:
+> |  |- DigitalSignature: (GOOD)
+> |  |  |- SigType:    RSA-4096-SHA256 (0x10003)
+> |  |  |- Issuer:     Root
+> |  |  \- Signature:  704138EFBBBDA16A987DD901326D1C9459484C88A2861B91A312587AE70EF6237EC50E1032DC39DDE89A96A8E859D76A98A6E7E36A0CFE352CA893058234FF833FCB3B03811E9F0DC0D9A52F8045B4B2F9411B67A51C44B5EF8CE77BD6D56BA75734A1856DE6D4BED6D3A242C7C8791B3422375E5C779ABF072F7695EFA0F75BCB83789FC30E3FE4CC8392207840638949C7F688565F649B74D63D8D58FFADDA571E9554426B1318FC468983D4C8A5628B06B6FC5D507C13E7A18AC1511EB6D62EA5448F83501447A9AFB3ECC2903C9DD52F922AC9ACDBEF58C6021848D96E208732D3D1D9D9EA440D91621C7A99DB8843C59C1F2E2C7D9B577D512C166D6F7E1AAD4A774A37447E78FE2021E14A95D112A068ADA019F463C7A55685AABB6888B9246483D18B9C806F474918331782344A4B8531334B26303263D9D2EB4F4BB99602B352F6AE4046C69A5E7E8E4A18EF9BC0A2DED61310417012FD824CC116CFB7C4C1F7EC7177A17446CBDE96F3EDD88FCD052F0B888A45FDAF2B631354F40D16E5FA9C2C4EDA98E798D15E6046DC5363F3096B2C607A9D8DD55B1502A6AC7D3CC8D8C575998E7D796910C804C495235057E91ECD2637C9C1845151AC6B9A0490AE3EC6F47740A0DB0BA36D075956CEE7354EA3E9A4F2720B26550C7D394324BC0CB7E9317D8A8661F42191FF10B08256CE3FD25B745E5194906B4D61CB4C2E
+> |  |- Subject:       CA00000003
+> |  \- PublicKey:     RSA-2048 (0x1)
+> |     |- m:          B279C9E2EEE121C6EAF44FF639F88F078B4B77ED9F9560B0358281B50E55AB721115A177703C7A30FE3AE9EF1C60BC1D974676B23A68CC04B198525BC968F11DE2DB50E4D9E7F071E562DAE2092233E9D363F61DD7C19FF3A4A91E8F6553D471DD7B84B9F1B8CE7335F0F5540563A1EAB83963E09BE901011F99546361287020E9CC0DAB487F140D6626A1836D27111F2068DE4772149151CF69C61BA60EF9D949A0F71F5499F2D39AD28C7005348293C431FFBD33F6BCA60DC7195EA2BCC56D200BAF6D06D09C41DB8DE9C720154CA4832B69C08C69CD3B073A0063602F462D338061A5EA6C915CD5623579C3EB64CE44EF586D14BAAA8834019B3EEBEED379
+> |     \- e:          00010001
+> |- Certificate 1:
+> |  |- DigitalSignature: (GOOD)
+> |  |  |- SigType:    RSA-2048-SHA256 (0x10004)
+> |  |  |- Issuer:     Root-CA00000003
+> |  |  \- Signature:  919EBE464AD0F552CD1B72E7884910CF55A9F02E50789641D896683DC005BD0AEA87079D8AC284C675065F74C8BF37C88044409502A022980BB8AD48383F6D28A79DE39626CCB2B22A0F19E41032F094B39FF0133146DEC8F6C1A9D55CD28D9E1C47B3D11F4F5426C2C780135A2775D3CA679BC7E834F0E0FB58E68860A71330FC95791793C8FBA935A7A6908F229DEE2A0CA6B9B23B12D495A6FE19D0D72648216878605A66538DBF376899905D3445FC5C727A0E13E0E2C8971C9CFA6C60678875732A4E75523D2F562F12AABD1573BF06C94054AEFA81A71417AF9A4A066D0FFC5AD64BAB28B1FF60661F4437D49E1E0D9412EB4BCACF4CFD6A3408847982
+> |  |- Subject:       XS0000000c
+> |  \- PublicKey:     RSA-2048 (0x1)
+> |     |- m:          AD505BB6C67E2E5BDD6A3BEC43D910C772E9CC290DA58588B77DCC11680BB3E29F4EABBB26E98C2601985C041BB14378E689181AAD770568E928A2B98167EE3E10D072BEEF1FA22FA2AA3E13F11E1836A92A4281EF70AAF4E462998221C6FBB9BDD017E6AC590494E9CEA9859CEB2D2A4C1766F2C33912C58F14A803E36FCCDCCCDC13FD7AE77C7A78D997E6ACC35557E0D3E9EB64B43C92F4C50D67A602DEB391B06661CD32880BD64912AF1CBCB7162A06F02565D3B0ECE4FCECDDAE8A4934DB8EE67F3017986221155D131C6C3F09AB1945C206AC70C942B36F49A1183BCD78B6E4B47C6C5CAC0F8D62F897C6953DD12F28B70C5B7DF751819A9834652625
+> |     \- e:          00010001
+> \- Certificate 2:
+>    |- DigitalSignature: (GOOD)
+>    |  |- SigType:    RSA-2048-SHA256 (0x10004)
+>    |  |- Issuer:     Root-CA00000003
+>    |  \- Signature:  2EA66C66CFF335797D0497B77A197F9FE51AB5A41375DC73FD9E0B10669B1B9A5B7E8AB28F01B67B6254C14AA1331418F25BA549004C378DD72F0CE63B1F7091AAFE3809B7AC6C2876A61D60516C43A63729162D280BE21BE8E2FE057D8EB6E204242245731AB6FEE30E5335373EEBA970D531BBA2CB222D9684387D5F2A1BF75200CE0656E390CE19135B59E14F0FA5C1281A7386CCD1C8EC3FAD70FBCE74DEEE1FD05F46330B51F9B79E1DDBF4E33F14889D05282924C5F5DC2766EF0627D7EEDC736E67C2E5B93834668072216D1C78B823A072D34FF3ECF9BD11A29AF16C33BD09AFB2D74D534E027C19240D595A68EBB305ACC44AB38AB820C6D426560C
+>    |- Subject:       CP0000000b
+>    \- PublicKey:     RSA-2048 (0x1)
+>       |- m:          A689C590FD0B2F0D4F56B632FB934ED0739517B33A79DE040EE92DC31D37C7F73BF04BD3E44E20AB5A6FEAF5984CC1F6062E9A9FE56C3285DC6F25DDD5D0BF9FE2EFE835DF2634ED937FAB0214D104809CF74B860E6B0483F4CD2DAB2A9602BC56F0D6BD946AED6E0BE4F08F26686BD09EF7DB325F82B18F6AF2ED525BFD828B653FEE6ECE400D5A48FFE22D538BB5335B4153342D4335ACF590D0D30AE2043C7F5AD214FC9C0FE6FA40A5C86506CA6369BCEE44A32D9E695CF00B4FD79ADB568D149C2028A14C9D71B850CA365B37F70B657791FC5D728C4E18FD22557C4062D74771533C70179D3DAE8F92B117E45CB332F3B3C2A22E705CFEC66F6DA3772B
+>       \- e:          00010001
+> Ticket:
+> |- DigitalSignature: (FAIL) 
+> |  |- SigType:    RSA-2048-SHA256 (0x10004)
+> |  |- Issuer:     Root-CA00000003-XS0000000c
+> |  \- Signature:  FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+> |- TitleKey:      AF3A0343AE3FE98EF9A23B239F4B3D1F (decrypted: 67590E180120332AA257FAAF5337027F)
+> |- TicketId:      0000000000000000
+> |- DeviceId:      00000000
+> |- TitleId:       0004000e001b8700
+> |- TicketVersion: 9.0.0 (9216)
+> |- LicenseType:   00
+> |- KeyId:         00
+> |- ECAccountID:   00000000
+> |- DemoLaunchCnt: 0
+> \- EnabledContent:
+>    |- 0x0000
+>    |- 0x0001
+>    |- 0x0002
+>    |- 0x0003
+>    |- 0x0004
+>    |- 0x0005
+>    |- 0x0006
+>    |- 0x0007
+>    |- 0x0008
+>    |- 0x0009
+>    |- 0x000a
+>    |- 0x000b
+>    |- 0x000c
+>    |- 0x000d
+>    |- 0x000e
+>    |- 0x000f
+>    |- 0x0010
+>    |- 0x0011
+>    |- 0x0012
+>    |- 0x0013
+>    |- 0x0014
+>    |- 0x0015
+>    |- 0x0016
+>    |- 0x0017
+>    |- 0x0018
+>    |- 0x0019
+>    |- 0x001a
+>    |- 0x001b
+>    |- 0x001c
+>    |- 0x001d
+>    |- 0x001e
+>    |- 0x001f
+>    |- 0x0020
+>    |- 0x0021
+>    |- 0x0022
+>    |- 0x0023
+>    |- 0x0024
+>    |- 0x0025
+>    |- 0x0026
+>    |- 0x0027
+>    |- 0x0028
+>    |- 0x0029
+>    |- 0x002a
+>    |- 0x002b
+>    |- 0x002c
+>    |- 0x002d
+>    |- 0x002e
+>    |- 0x002f
+>    |- 0x0030
+>    |- 0x0031
+>    |- 0x0032
+>    |- 0x0033
+>    |- 0x0034
+>    |- 0x0035
+>    |- 0x0036
+>    |- 0x0037
+>    |- 0x0038
+>    |- 0x0039
+>    |- 0x003a
+>    |- 0x003b
+>    |- 0x003c
+>    |- 0x003d
+>    |- 0x003e
+>    |- 0x003f
+>    |- 0x0040
+>    |- 0x0041
+>    |- 0x0042
+>    |- 0x0043
+>    |- 0x0044
+>    |- 0x0045
+>    |- 0x0046
+>    |- 0x0047
+>    |- 0x0048
+>    |- 0x0049
+>    |- 0x004a
+>    |- 0x004b
+>    |- 0x004c
+>    |- 0x004d
+>    |- 0x004e
+>    |- 0x004f
+>    |- 0x0050
+>    |- 0x0051
+>    |- 0x0052
+>    |- 0x0053
+>    |- 0x0054
+>    |- 0x0055
+>    |- 0x0056
+>    |- 0x0057
+>    |- 0x0058
+>    |- 0x0059
+>    |- 0x005a
+>    |- 0x005b
+>    |- 0x005c
+>    |- 0x005d
+>    |- 0x005e
+>    |- 0x005f
+>    |- 0x0060
+>    |- 0x0061
+>    |- 0x0062
+>    |- 0x0063
+>    |- 0x0064
+>    |- 0x0065
+>    |- 0x0066
+>    |- 0x0067
+>    |- 0x0068
+>    |- 0x0069
+>    |- 0x006a
+>    |- 0x006b
+>    |- 0x006c
+>    |- 0x006d
+>    |- 0x006e
+>    |- 0x006f
+>    |- 0x0070
+>    |- 0x0071
+>    |- 0x0072
+>    |- 0x0073
+>    |- 0x0074
+>    |- 0x0075
+>    |- 0x0076
+>    |- 0x0077
+>    |- 0x0078
+>    |- 0x0079
+>    |- 0x007a
+>    |- 0x007b
+>    |- 0x007c
+>    |- 0x007d
+>    |- 0x007e
+>    |- 0x007f
+>    |- 0x0080
+>    |- 0x0081
+>    |- 0x0082
+>    |- 0x0083
+>    |- 0x0084
+>    |- 0x0085
+>    |- 0x0086
+>    |- 0x0087
+>    |- 0x0088
+>    |- 0x0089
+>    |- 0x008a
+>    |- 0x008b
+>    |- 0x008c
+>    |- 0x008d
+>    |- 0x008e
+>    |- 0x008f
+>    |- 0x0090
+>    |- 0x0091
+>    |- 0x0092
+>    |- 0x0093
+>    |- 0x0094
+>    |- 0x0095
+>    |- 0x0096
+>    |- 0x0097
+>    |- 0x0098
+>    |- 0x0099
+>    |- 0x009a
+>    |- 0x009b
+>    |- 0x009c
+>    |- 0x009d
+>    |- 0x009e
+>    |- 0x009f
+>    |- 0x00a0
+>    |- 0x00a1
+>    |- 0x00a2
+>    |- 0x00a3
+>    |- 0x00a4
+>    |- 0x00a5
+>    |- 0x00a6
+>    |- 0x00a7
+>    |- 0x00a8
+>    |- 0x00a9
+>    |- 0x00aa
+>    |- 0x00ab
+>    |- 0x00ac
+>    |- 0x00ad
+>    |- 0x00ae
+>    |- 0x00af
+>    |- 0x00b0
+>    |- 0x00b1
+>    |- 0x00b2
+>    |- 0x00b3
+>    |- 0x00b4
+>    |- 0x00b5
+>    |- 0x00b6
+>    |- 0x00b7
+>    |- 0x00b8
+>    |- 0x00b9
+>    |- 0x00ba
+>    |- 0x00bb
+>    |- 0x00bc
+>    |- 0x00bd
+>    |- 0x00be
+>    |- 0x00bf
+>    |- 0x00c0
+>    |- 0x00c1
+>    |- 0x00c2
+>    |- 0x00c3
+>    |- 0x00c4
+>    |- 0x00c5
+>    |- 0x00c6
+>    |- 0x00c7
+>    |- 0x00c8
+>    |- 0x00c9
+>    |- 0x00ca
+>    |- 0x00cb
+>    |- 0x00cc
+>    |- 0x00cd
+>    |- 0x00ce
+>    |- 0x00cf
+>    |- 0x00d0
+>    |- 0x00d1
+>    |- 0x00d2
+>    |- 0x00d3
+>    |- 0x00d4
+>    |- 0x00d5
+>    |- 0x00d6
+>    |- 0x00d7
+>    |- 0x00d8
+>    |- 0x00d9
+>    |- 0x00da
+>    |- 0x00db
+>    |- 0x00dc
+>    |- 0x00dd
+>    |- 0x00de
+>    |- 0x00df
+>    |- 0x00e0
+>    |- 0x00e1
+>    |- 0x00e2
+>    |- 0x00e3
+>    |- 0x00e4
+>    |- 0x00e5
+>    |- 0x00e6
+>    |- 0x00e7
+>    |- 0x00e8
+>    |- 0x00e9
+>    |- 0x00ea
+>    |- 0x00eb
+>    |- 0x00ec
+>    |- 0x00ed
+>    |- 0x00ee
+>    |- 0x00ef
+>    |- 0x00f0
+>    |- 0x00f1
+>    |- 0x00f2
+>    |- 0x00f3
+>    |- 0x00f4
+>    |- 0x00f5
+>    |- 0x00f6
+>    |- 0x00f7
+>    |- 0x00f8
+>    |- 0x00f9
+>    |- 0x00fa
+>    |- 0x00fb
+>    |- 0x00fc
+>    |- 0x00fd
+>    |- 0x00fe
+>    |- 0x00ff
+>    |- 0x0100
+>    |- 0x0101
+>    |- 0x0102
+>    |- 0x0103
+>    |- 0x0104
+>    |- 0x0105
+>    |- 0x0106
+>    |- 0x0107
+>    |- 0x0108
+>    |- 0x0109
+>    |- 0x010a
+>    |- 0x010b
+>    |- 0x010c
+>    |- 0x010d
+>    |- 0x010e
+>    |- 0x010f
+>    |- 0x0110
+>    |- 0x0111
+>    |- 0x0112
+>    |- 0x0113
+>    |- 0x0114
+>    |- 0x0115
+>    |- 0x0116
+>    |- 0x0117
+>    |- 0x0118
+>    |- 0x0119
+>    |- 0x011a
+>    |- 0x011b
+>    |- 0x011c
+>    |- 0x011d
+>    |- 0x011e
+>    |- 0x011f
+>    |- 0x0120
+>    |- 0x0121
+>    |- 0x0122
+>    |- 0x0123
+>    |- 0x0124
+>    |- 0x0125
+>    |- 0x0126
+>    |- 0x0127
+>    |- 0x0128
+>    |- 0x0129
+>    |- 0x012a
+>    |- 0x012b
+>    |- 0x012c
+>    |- 0x012d
+>    |- 0x012e
+>    |- 0x012f
+>    |- 0x0130
+>    |- 0x0131
+>    |- 0x0132
+>    |- 0x0133
+>    |- 0x0134
+>    |- 0x0135
+>    |- 0x0136
+>    |- 0x0137
+>    |- 0x0138
+>    |- 0x0139
+>    |- 0x013a
+>    |- 0x013b
+>    |- 0x013c
+>    |- 0x013d
+>    |- 0x013e
+>    |- 0x013f
+>    |- 0x0140
+>    |- 0x0141
+>    |- 0x0142
+>    |- 0x0143
+>    |- 0x0144
+>    |- 0x0145
+>    |- 0x0146
+>    |- 0x0147
+>    |- 0x0148
+>    |- 0x0149
+>    |- 0x014a
+>    |- 0x014b
+>    |- 0x014c
+>    |- 0x014d
+>    |- 0x014e
+>    |- 0x014f
+>    |- 0x0150
+>    |- 0x0151
+>    |- 0x0152
+>    |- 0x0153
+>    |- 0x0154
+>    |- 0x0155
+>    |- 0x0156
+>    |- 0x0157
+>    |- 0x0158
+>    |- 0x0159
+>    |- 0x015a
+>    |- 0x015b
+>    |- 0x015c
+>    |- 0x015d
+>    |- 0x015e
+>    |- 0x015f
+>    |- 0x0160
+>    |- 0x0161
+>    |- 0x0162
+>    |- 0x0163
+>    |- 0x0164
+>    |- 0x0165
+>    |- 0x0166
+>    |- 0x0167
+>    |- 0x0168
+>    |- 0x0169
+>    |- 0x016a
+>    |- 0x016b
+>    |- 0x016c
+>    |- 0x016d
+>    |- 0x016e
+>    |- 0x016f
+>    |- 0x0170
+>    |- 0x0171
+>    |- 0x0172
+>    |- 0x0173
+>    |- 0x0174
+>    |- 0x0175
+>    |- 0x0176
+>    |- 0x0177
+>    |- 0x0178
+>    |- 0x0179
+>    |- 0x017a
+>    |- 0x017b
+>    |- 0x017c
+>    |- 0x017d
+>    |- 0x017e
+>    |- 0x017f
+>    |- 0x0180
+>    |- 0x0181
+>    |- 0x0182
+>    |- 0x0183
+>    |- 0x0184
+>    |- 0x0185
+>    |- 0x0186
+>    |- 0x0187
+>    |- 0x0188
+>    |- 0x0189
+>    |- 0x018a
+>    |- 0x018b
+>    |- 0x018c
+>    |- 0x018d
+>    |- 0x018e
+>    |- 0x018f
+>    |- 0x0190
+>    |- 0x0191
+>    |- 0x0192
+>    |- 0x0193
+>    |- 0x0194
+>    |- 0x0195
+>    |- 0x0196
+>    |- 0x0197
+>    |- 0x0198
+>    |- 0x0199
+>    |- 0x019a
+>    |- 0x019b
+>    |- 0x019c
+>    |- 0x019d
+>    |- 0x019e
+>    |- 0x019f
+>    |- 0x01a0
+>    |- 0x01a1
+>    |- 0x01a2
+>    |- 0x01a3
+>    |- 0x01a4
+>    |- 0x01a5
+>    |- 0x01a6
+>    |- 0x01a7
+>    |- 0x01a8
+>    |- 0x01a9
+>    |- 0x01aa
+>    |- 0x01ab
+>    |- 0x01ac
+>    |- 0x01ad
+>    |- 0x01ae
+>    |- 0x01af
+>    |- 0x01b0
+>    |- 0x01b1
+>    |- 0x01b2
+>    |- 0x01b3
+>    |- 0x01b4
+>    |- 0x01b5
+>    |- 0x01b6
+>    |- 0x01b7
+>    |- 0x01b8
+>    |- 0x01b9
+>    |- 0x01ba
+>    |- 0x01bb
+>    |- 0x01bc
+>    |- 0x01bd
+>    |- 0x01be
+>    |- 0x01bf
+>    |- 0x01c0
+>    |- 0x01c1
+>    |- 0x01c2
+>    |- 0x01c3
+>    |- 0x01c4
+>    |- 0x01c5
+>    |- 0x01c6
+>    |- 0x01c7
+>    |- 0x01c8
+>    |- 0x01c9
+>    |- 0x01ca
+>    |- 0x01cb
+>    |- 0x01cc
+>    |- 0x01cd
+>    |- 0x01ce
+>    |- 0x01cf
+>    |- 0x01d0
+>    |- 0x01d1
+>    |- 0x01d2
+>    |- 0x01d3
+>    |- 0x01d4
+>    |- 0x01d5
+>    |- 0x01d6
+>    |- 0x01d7
+>    |- 0x01d8
+>    |- 0x01d9
+>    |- 0x01da
+>    |- 0x01db
+>    |- 0x01dc
+>    |- 0x01dd
+>    |- 0x01de
+>    |- 0x01df
+>    |- 0x01e0
+>    |- 0x01e1
+>    |- 0x01e2
+>    |- 0x01e3
+>    |- 0x01e4
+>    |- 0x01e5
+>    |- 0x01e6
+>    |- 0x01e7
+>    |- 0x01e8
+>    |- 0x01e9
+>    |- 0x01ea
+>    |- 0x01eb
+>    |- 0x01ec
+>    |- 0x01ed
+>    |- 0x01ee
+>    |- 0x01ef
+>    |- 0x01f0
+>    |- 0x01f1
+>    |- 0x01f2
+>    |- 0x01f3
+>    |- 0x01f4
+>    |- 0x01f5
+>    |- 0x01f6
+>    |- 0x01f7
+>    |- 0x01f8
+>    |- 0x01f9
+>    |- 0x01fa
+>    |- 0x01fb
+>    |- 0x01fc
+>    |- 0x01fd
+>    |- 0x01fe
+>    |- 0x01ff
+>    |- 0x0200
+>    |- 0x0201
+>    |- 0x0202
+>    |- 0x0203
+>    |- 0x0204
+>    |- 0x0205
+>    |- 0x0206
+>    |- 0x0207
+>    |- 0x0208
+>    |- 0x0209
+>    |- 0x020a
+>    |- 0x020b
+>    |- 0x020c
+>    |- 0x020d
+>    |- 0x020e
+>    |- 0x020f
+>    |- 0x0210
+>    |- 0x0211
+>    |- 0x0212
+>    |- 0x0213
+>    |- 0x0214
+>    |- 0x0215
+>    |- 0x0216
+>    |- 0x0217
+>    |- 0x0218
+>    |- 0x0219
+>    |- 0x021a
+>    |- 0x021b
+>    |- 0x021c
+>    |- 0x021d
+>    |- 0x021e
+>    |- 0x021f
+>    |- 0x0220
+>    |- 0x0221
+>    |- 0x0222
+>    |- 0x0223
+>    |- 0x0224
+>    |- 0x0225
+>    |- 0x0226
+>    |- 0x0227
+>    |- 0x0228
+>    |- 0x0229
+>    |- 0x022a
+>    |- 0x022b
+>    |- 0x022c
+>    |- 0x022d
+>    |- 0x022e
+>    |- 0x022f
+>    |- 0x0230
+>    |- 0x0231
+>    |- 0x0232
+>    |- 0x0233
+>    |- 0x0234
+>    |- 0x0235
+>    |- 0x0236
+>    |- 0x0237
+>    |- 0x0238
+>    |- 0x0239
+>    |- 0x023a
+>    |- 0x023b
+>    |- 0x023c
+>    |- 0x023d
+>    |- 0x023e
+>    |- 0x023f
+>    |- 0x0240
+>    |- 0x0241
+>    |- 0x0242
+>    |- 0x0243
+>    |- 0x0244
+>    |- 0x0245
+>    |- 0x0246
+>    |- 0x0247
+>    |- 0x0248
+>    |- 0x0249
+>    |- 0x024a
+>    |- 0x024b
+>    |- 0x024c
+>    |- 0x024d
+>    |- 0x024e
+>    |- 0x024f
+>    |- 0x0250
+>    |- 0x0251
+>    |- 0x0252
+>    |- 0x0253
+>    |- 0x0254
+>    |- 0x0255
+>    |- 0x0256
+>    |- 0x0257
+>    |- 0x0258
+>    |- 0x0259
+>    |- 0x025a
+>    |- 0x025b
+>    |- 0x025c
+>    |- 0x025d
+>    |- 0x025e
+>    |- 0x025f
+>    |- 0x0260
+>    |- 0x0261
+>    |- 0x0262
+>    |- 0x0263
+>    |- 0x0264
+>    |- 0x0265
+>    |- 0x0266
+>    |- 0x0267
+>    |- 0x0268
+>    |- 0x0269
+>    |- 0x026a
+>    |- 0x026b
+>    |- 0x026c
+>    |- 0x026d
+>    |- 0x026e
+>    |- 0x026f
+>    |- 0x0270
+>    |- 0x0271
+>    |- 0x0272
+>    |- 0x0273
+>    |- 0x0274
+>    |- 0x0275
+>    |- 0x0276
+>    |- 0x0277
+>    |- 0x0278
+>    |- 0x0279
+>    |- 0x027a
+>    |- 0x027b
+>    |- 0x027c
+>    |- 0x027d
+>    |- 0x027e
+>    |- 0x027f
+>    |- 0x0280
+>    |- 0x0281
+>    |- 0x0282
+>    |- 0x0283
+>    |- 0x0284
+>    |- 0x0285
+>    |- 0x0286
+>    |- 0x0287
+>    |- 0x0288
+>    |- 0x0289
+>    |- 0x028a
+>    |- 0x028b
+>    |- 0x028c
+>    |- 0x028d
+>    |- 0x028e
+>    |- 0x028f
+>    |- 0x0290
+>    |- 0x0291
+>    |- 0x0292
+>    |- 0x0293
+>    |- 0x0294
+>    |- 0x0295
+>    |- 0x0296
+>    |- 0x0297
+>    |- 0x0298
+>    |- 0x0299
+>    |- 0x029a
+>    |- 0x029b
+>    |- 0x029c
+>    |- 0x029d
+>    |- 0x029e
+>    |- 0x029f
+>    |- 0x02a0
+>    |- 0x02a1
+>    |- 0x02a2
+>    |- 0x02a3
+>    |- 0x02a4
+>    |- 0x02a5
+>    |- 0x02a6
+>    |- 0x02a7
+>    |- 0x02a8
+>    |- 0x02a9
+>    |- 0x02aa
+>    |- 0x02ab
+>    |- 0x02ac
+>    |- 0x02ad
+>    |- 0x02ae
+>    |- 0x02af
+>    |- 0x02b0
+>    |- 0x02b1
+>    |- 0x02b2
+>    |- 0x02b3
+>    |- 0x02b4
+>    |- 0x02b5
+>    |- 0x02b6
+>    |- 0x02b7
+>    |- 0x02b8
+>    |- 0x02b9
+>    |- 0x02ba
+>    |- 0x02bb
+>    |- 0x02bc
+>    |- 0x02bd
+>    |- 0x02be
+>    |- 0x02bf
+>    |- 0x02c0
+>    |- 0x02c1
+>    |- 0x02c2
+>    |- 0x02c3
+>    |- 0x02c4
+>    |- 0x02c5
+>    |- 0x02c6
+>    |- 0x02c7
+>    |- 0x02c8
+>    |- 0x02c9
+>    |- 0x02ca
+>    |- 0x02cb
+>    |- 0x02cc
+>    |- 0x02cd
+>    |- 0x02ce
+>    |- 0x02cf
+>    |- 0x02d0
+>    |- 0x02d1
+>    |- 0x02d2
+>    |- 0x02d3
+>    |- 0x02d4
+>    |- 0x02d5
+>    |- 0x02d6
+>    |- 0x02d7
+>    |- 0x02d8
+>    |- 0x02d9
+>    |- 0x02da
+>    |- 0x02db
+>    |- 0x02dc
+>    |- 0x02dd
+>    |- 0x02de
+>    |- 0x02df
+>    |- 0x02e0
+>    |- 0x02e1
+>    |- 0x02e2
+>    |- 0x02e3
+>    |- 0x02e4
+>    |- 0x02e5
+>    |- 0x02e6
+>    |- 0x02e7
+>    |- 0x02e8
+>    |- 0x02e9
+>    |- 0x02ea
+>    |- 0x02eb
+>    |- 0x02ec
+>    |- 0x02ed
+>    |- 0x02ee
+>    |- 0x02ef
+>    |- 0x02f0
+>    |- 0x02f1
+>    |- 0x02f2
+>    |- 0x02f3
+>    |- 0x02f4
+>    |- 0x02f5
+>    |- 0x02f6
+>    |- 0x02f7
+>    |- 0x02f8
+>    |- 0x02f9
+>    |- 0x02fa
+>    |- 0x02fb
+>    |- 0x02fc
+>    |- 0x02fd
+>    |- 0x02fe
+>    |- 0x02ff
+>    |- 0x0300
+>    |- 0x0301
+>    |- 0x0302
+>    |- 0x0303
+>    |- 0x0304
+>    |- 0x0305
+>    |- 0x0306
+>    |- 0x0307
+>    |- 0x0308
+>    |- 0x0309
+>    |- 0x030a
+>    |- 0x030b
+>    |- 0x030c
+>    |- 0x030d
+>    |- 0x030e
+>    |- 0x030f
+>    |- 0x0310
+>    |- 0x0311
+>    |- 0x0312
+>    |- 0x0313
+>    |- 0x0314
+>    |- 0x0315
+>    |- 0x0316
+>    |- 0x0317
+>    |- 0x0318
+>    |- 0x0319
+>    |- 0x031a
+>    |- 0x031b
+>    |- 0x031c
+>    |- 0x031d
+>    |- 0x031e
+>    |- 0x031f
+>    |- 0x0320
+>    |- 0x0321
+>    |- 0x0322
+>    |- 0x0323
+>    |- 0x0324
+>    |- 0x0325
+>    |- 0x0326
+>    |- 0x0327
+>    |- 0x0328
+>    |- 0x0329
+>    |- 0x032a
+>    |- 0x032b
+>    |- 0x032c
+>    |- 0x032d
+>    |- 0x032e
+>    |- 0x032f
+>    |- 0x0330
+>    |- 0x0331
+>    |- 0x0332
+>    |- 0x0333
+>    |- 0x0334
+>    |- 0x0335
+>    [ctrtool::NcchProcess LOG] NCCH AES Key0 29A6281A7BFEE9B20F31E610F4CFD0F8
+> [ctrtool::NcchProcess LOG] NCCH AES Key1 828134D7DA26A894638CBD1D53D7CAB1
+> [ctrtool::NcchProcess LOG] NCCH ExHeader AES Counter 0004000E001B87000100000000000000
+> [ctrtool::NcchProcess LOG] NCCH ExeFS AES Counter 0004000E001B87000200000000000000
+> [ctrtool::NcchProcess LOG] NCCH RomFS AES Counter 0004000E001B87000300000000000000
+> [ctrtool::ExeFsProcess LOG] Decompressing .code to /Users/alisonrinder/MC-O3DS-Test/Minecraft3DS-O3DS-Patcher/build/old-3ds-edition/mc3ds-gui-build-9crmpdss/stock-update-exefs/code.bin...
+> [ctrtool::ExeFsProcess LOG] Saving icon to /Users/alisonrinder/MC-O3DS-Test/Minecraft3DS-O3DS-Patcher/build/old-3ds-edition/mc3ds-gui-build-9crmpdss/stock-update-exefs/icon.bin...
+> |- 0x0336
+>    |- 0x0337
+>    |- 0x0338
+>    |- 0x0339
+>    |- 0x033a
+>    |- 0x033b
+>    |- 0x033c
+>    |- 0x033d
+>    |- 0x033e
+>    |- 0x033f
+>    |- 0x0340
+>    |- 0x0341
+>    |- 0x0342
+>    |- 0x0343
+>    |- 0x0344
+>    |- 0x0345
+>    |- 0x0346
+>    |- 0x0347
+>    |- 0x0348
+>    |- 0x0349
+>    |- 0x034a
+>    |- 0x034b
+>    |- 0x034c
+>    |- 0x034d
+>    |- 0x034e
+>    |- 0x034f
+>    |- 0x0350
+>    |- 0x0351
+>    |- 0x0352
+>    |- 0x0353
+>    |- 0x0354
+>    |- 0x0355
+>    |- 0x0356
+>    |- 0x0357
+>    |- 0x0358
+>    |- 0x0359
+>    |- 0x035a
+>    |- 0x035b
+>    |- 0x035c
+>    |- 0x035d
+>    |- 0x035e
+>    |- 0x035f
+>    |- 0x0360
+>    |- 0x0361
+>    |- 0x0362
+>    |- 0x0363
+>    |- 0x0364
+>    |- 0x0365
+>    |- 0x0366
+>    |- 0x0367
+>    |- 0x0368
+>    |- 0x0369
+>    |- 0x036a
+>    |- 0x036b
+>    |- 0x036c
+>    |- 0x036d
+>    |- 0x036e
+>    |- 0x036f
+>    |- 0x0370
+>    |- 0x0371
+>    |- 0x0372
+>    |- 0x0373
+>    |- 0x0374
+>    |- 0x0375
+>    |- 0x0376
+>    |- 0x0377
+>    |- 0x0378
+>    |- 0x0379
+>    |- 0x037a
+>    |- 0x037b
+>    |- 0x037c
+>    |- 0x037d
+>    |- 0x037e
+>    |- 0x037f
+>    |- 0x0380
+>    |- 0x0381
+>    |- 0x0382
+>    |- 0x0383
+>    |- 0x0384
+>    |- 0x0385
+>    |- 0x0386
+>    |- 0x0387
+>    |- 0x0388
+>    |- 0x0389
+>    |- 0x038a
+>    |- 0x038b
+>    |- 0x038c
+>    |- 0x038d
+>    |- 0x038e
+>    |- 0x038f
+>    |- 0x0390
+>    |- 0x0391
+>    |- 0x0392
+>    |- 0x0393
+>    |- 0x0394
+>    |- 0x0395
+>    |- 0x0396
+>    |- 0x0397
+>    |- 0x0398
+>    |- 0x0399
+>    |- 0x039a
+>    |- 0x039b
+>    |- 0x039c
+>    |- 0x039d
+>    |- 0x039e
+>    |- 0x039f
+>    |- 0x03a0
+>    |- 0x03a1
+>    |- 0x03a2
+>    |- 0x03a3
+>    |- 0x03a4
+>    |- 0x03a5
+>    |- 0x03a6
+>    |- 0x03a7
+>    |- 0x03a8
+>    |- 0x03a9
+>    |- 0x03aa
+>    |- 0x03ab
+>    |- 0x03ac
+>    |- 0x03ad
+>    |- 0x03ae
+>    |- 0x03af
+>    |- 0x03b0
+>    |- 0x03b1
+>    |- 0x03b2
+>    |- 0x03b3
+>    |- 0x03b4
+>    |- 0x03b5
+>    |- 0x03b6
+>    |- 0x03b7
+>    |- 0x03b8
+>    |- 0x03b9
+>    |- 0x03ba
+>    |- 0x03bb
+>    |- 0x03bc
+>    |- 0x03bd
+>    |- 0x03be
+>    |- 0x03bf
+>    |- 0x03c0
+>    |- 0x03c1
+>    |- 0x03c2
+>    |- 0x03c3
+>    |- 0x03c4
+>    |- 0x03c5
+>    |- 0x03c6
+>    |- 0x03c7
+>    |- 0x03c8
+>    |- 0x03c9
+>    |- 0x03ca
+>    |- 0x03cb
+>    |- 0x03cc
+>    |- 0x03cd
+>    |- 0x03ce
+>    |- 0x03cf
+>    |- 0x03d0
+>    |- 0x03d1
+>    |- 0x03d2
+>    |- 0x03d3
+>    |- 0x03d4
+>    |- 0x03d5
+>    |- 0x03d6
+>    |- 0x03d7
+>    |- 0x03d8
+>    |- 0x03d9
+>    |- 0x03da
+>    |- 0x03db
+>    |- 0x03dc
+>    |- 0x03dd
+>    |- 0x03de
+>    |- 0x03df
+>    |- 0x03e0
+>    |- 0x03e1
+>    |- 0x03e2
+>    |- 0x03e3
+>    |- 0x03e4
+>    |- 0x03e5
+>    |- 0x03e6
+>    |- 0x03e7
+>    |- 0x03e8
+>    |- 0x03e9
+>    |- 0x03ea
+>    |- 0x03eb
+>    |- 0x03ec
+>    |- 0x03ed
+>    |- 0x03ee
+>    |- 0x03ef
+>    |- 0x03f0
+>    |- 0x03f1
+>    |- 0x03f2
+>    |- 0x03f3
+>    |- 0x03f4
+>    |- 0x03f5
+>    |- 0x03f6
+>    |- 0x03f7
+>    |- 0x03f8
+>    |- 0x03f9
+>    |- 0x03fa
+>    |- 0x03fb
+>    |- 0x03fc
+>    |- 0x03fd
+>    |- 0x03fe
+>    \- 0x03ff
+> TitleMetaData:
+> |- DigitalSignature: (GOOD)
+> |  |- SigType:    RSA-2048-SHA256 (0x10004)
+> |  |- Issuer:     Root-CA00000003-CP0000000b
+> |  \- Signature:  0F4316F59072B822BE96C9A8364E91DFDB30D8D671B1E7F0F208716C1FA4687DE0D26AC7BC3E4CDA0D3C28784F17B1E30F1E9D94D44F1C30A9A9E8AA79103FFB035CD3E260E1C1E21206E172A8C968C2A11230B5D638BD3CDD945C28145722167CE62E469D7DA4C90AFD29D0E55735EC4CF19CD765568B3905F23F6F5F91977B460BC330EA3349C97C7071817428DB4700F7864B819BCDD0F3BC362A586BACA21F917527885B4F793B32A7B2678CD6B8A406C181CF3C718770793750432513D2CEC71AE76F52D57ACCC0DE44891964AFEA3314D3450498E5ACB6578D3999790E6F74786741F5489393CDC86A02E640201CC448E2DD7D51C1D55EF6F4C4ECD866
+> |- TitleId:       0004000e001b8700
+> |- TitleVersion:  9.12.0 (9408)
+> |- CustomData:
+> |  |- SaveDataSize: 0x0
+> |  \- IsSnakeOnly: true
+> \- ContentInfo:
+>    |- 0x0000:
+>    |  |- ContentId:   0x00000012
+>    |  |- Encrypted:   YES
+>    |  |- Optional:    NO
+>    |  |- Size:        0x21c13000
+>    |  \- Hash: (GOOD) 58B27F5BAEB912EA4CEC8BD054AF62802ECB0D7DD4B26C449F241E135799A35F
+>    \- 0x0001:
+>       |- ContentId:   0x00000011
+>       |- Encrypted:   YES
+>       |- Optional:    NO
+>       |- Size:        0x19d000
+>       \- Hash: (GOOD) 47FDD0B55D885F9EF8AB0A76D7B6054F06BF31CC2D2E72127CA90FE837758341
+> 
+> NCCH:
+> Header:                 NCCH
+> Signature: (GOOD)       3BE32D48B53729BDE086FB414A2EBF2321A6F097C498C3C80EB3A80BFA1FC3BC
+>                         EB1A83C1CDD6323EA9D100FD864AB4D023CF5FC512BBE030B34D2374927C822F
+>                         AC0EDD4B07AF3CB27DEDDB59AB285206AC7CB70135A155D661C9497FF4F48C94
+>                         C92D18FC17EA52A6A4C6D44390584BB064D37A1C8FF5C4D43487A8F87DBA87D8
+>                         A50ED1DFB006AD1D5A9D2C23FCA6319F8D0CA7DE69F06BD49F143A3365E0CAE8
+>                         17D49FBAB6AD2B5B2DF803E6127BC42DADE64E87879EDCC3ED718D5589B7BEE9
+>                         1705DAF05928BFEB54AEF0CEB2DD0BC8C51EC388F2130D17BD31D133F07CA0FB
+>                         6CEC989164DBFEDF06FFE770DF6F1B4A5244D7648C6A648ED647BD6A63F0B2A1
+> Content size:           0x21c13000
+> Title id:               0004000e001b8700
+> Maker code:             00
+> FormatVersion:          2
+> Title seed check:       00000000
+> Program id:             0004000e001b8700
+> Logo hash: (GOOD)       DD8C470EDF60553B03FD5A42304923B47625409AE04D61A3208122547EDC5150
+> Product code:           KTR-U-BD3E
+> Exheader size:          0x400
+> Exheader hash: (GOOD)   D5935A713B60314CD12E4FBE3BD6F3B4FF3972DD43B820D00ED32F528D288819
+> Flags:                  0000000B01030000
+>  > Crypto Key           Secure (11)
+>  > ContentPlatorm:      CTR
+>  > FormType:            Executable
+>  > ContentType:         Application
+>  > BlockSize:           0x200
+> Plain region offset:    0x00002a00
+> Plain region size:      0x00000200
+> Logo offset:            0x00000a00
+> Logo size:              0x00002000
+> ExeFS offset:           0x00002c00
+> ExeFS size:             0x004bae00
+> ExeFS hash region size: 0x00000200
+> RomFS offset:           0x004be000
+> RomFS size:             0x21755000
+> RomFS hash region size: 0x00000200
+> ExeFS hash: (GOOD)      5C6C5BDD37F527C6EFCC72ED01908909FD7D040B3BC41915DF37C82294B44382
+> RomFS hash: (GOOD)      15BE769BD3F568E040E788D668D9676B8F40D9A71F4B1C6332F22B2C9E6A5C19
+> 
+> Extended header:
+> Signature: (GOOD)       B0C1BD09AF87257CB840A49BB42831A804BA744977A1084C29282A2A403D24D8
+>                         454AE219AC8D6F7F1BF624DA9488543D849AC5BFAF858B37ECE94839708E5D29
+>                         9E953EBE3B670F8D2C309BE6676A495CA726EDAEC6DC0D0CAF7E2197F5F539C8
+>                         DC7218D1FBB58EAD6C11E4A13CD68B169FD47CBE9B8DCB20592FF416BABFDB65
+>                         61EB9EB915EFE07E30BD69D763C4B813F415EFB047BAC197F9C864CDE19E06CD
+>                         A33E99F0F48413AB0F5872CF9B982058732F880B362FF2837CBAEE01710C1B18
+>                         FE12FFEE3BECDA9557B59A58A8670D1571A3AF98B1B29498E83ACA5A52BF9ABD
+>                         E5A55219F64CA33F95B3F0A14DB65FEB3DA63ACBE6C7DEEF23917031295FDDED
+> NCCH Hdr RSA Modulus:   BEB01C7666DBB8E2714A5D93E3FC8FB88BCF3B80A5F17A701E065D907D23283C
+>                         44E208CE2A4894777FE41CFFF04289553265696A06890A35432E9B47E178E6BA
+>                         DF87882D053AF7CDA9AF60C4C02ECB2AD9F230388155F1243BE2D49A0DA06E7C
+>                         80AC2C29F762E7A96F06A71EFD957FFB41D18A5D7FCC4807FF1B1F88C88CBF6E
+>                         695984C25906FAD844BA325ADC98B3F32E0F729A24F796D732062A4EDB1F28B9
+>                         085B7A67532D121A837897B0603F7AC2B9B6E27AFAFD62B945F78CC3F0D28C3D
+>                         2591E6C3B563E712BF29EA73E79C3050C33E14C553C89104ED4D772AE1EDE713
+>                         B55C8DEE376092C4CE0EF02F31679A7778182F0EB547F953B477AC4ADD7E441B
+> Name:                   Proteus
+> Flags:                  03 [compressed] [sd app]
+> Remaster version:       0009
+> Code text address:      0x00100000
+> Code text size:         0x00818824
+> Code text max pages:    0x00000819 (0x00819000)
+> Code ro address:        0x00919000
+> Code ro size:           0x0010F464
+> Code ro max pages:      0x00000110 (0x00110000)
+> Code data address:      0x00A29000
+> Code data size:         0x00010B70
+> Code data max pages:    0x00000011 (0x00011000)
+> Code bss size:          0x001060C0
+> Code stack size:        0x00040000
+> Dependency:             0004013000002402
+> Dependency:             0004013000003802
+> Dependency:             0004013000001502
+> Dependency:             0004013000003402
+> Dependency:             0004013000001602
+> Dependency:             0004013000002602
+> Dependency:             0004013000001702
+> Dependency:             0004013000001802
+> Dependency:             0004013000002702
+> Dependency:             0004013000002802
+> Dependency:             0004013000001a02
+> Dependency:             0004013000003202
+> Dependency:             0004013000001b02
+> Dependency:             0004013000001c02
+> Dependency:             0004013000001d02
+> Dependency:             0004013000002902
+> Dependency:             0004013000001e02
+> Dependency:             0004013000003302
+> Dependency:             0004013000001f02
+> Dependency:             0004013000002002
+> Dependency:             0004013000002b02
+> Dependency:             0004013000003502
+> Dependency:             0004013000004002
+> Dependency:             0004013000002c02
+> Dependency:             0004013000002d02
+> Dependency:             0004013000002102
+> Dependency:             0004013000003102
+> Dependency:             0004013000002202
+> Dependency:             0004013020004202
+> Dependency:             0004013000003702
+> Dependency:             0004013000002e02
+> Dependency:             0004013000002302
+> Dependency:             0004013000002f02
+> Savedata size:          0x0
+> Jump id:                0004000e001b8700
+> Program id:             00040000001b8700 (GOOD)
+> Core version:           0x00000002
+> System mode:            prod (AppMemory: 64MB) (GOOD)
+> System mode (New3DS):   snake prod (AppMemory: 124MB) (GOOD)
+> CPU Speed (New3DS):     804MHz (GOOD)
+> Enable L2 Cache:        YES (GOOD)
+> Ideal processor:        0 (GOOD)
+> Affinity mask:          1 (GOOD)
+> Main thread priority:   48 (GOOD)
+> MaxCpu:                 158
+> Ext savedata id:        0x0000000000001b87
+> System savedata id 1:   0x00000000 (GOOD)
+> System savedata id 2:   0x00000000 (GOOD)
+> OtherUserSaveDataId1:   0x00000
+> OtherUserSaveDataId2:   0x00000
+> OtherUserSaveDataId3:   0x00000
+> Accessible Savedata Ids: None
+> Other Variation Saves:  Inaccessible
+> FS access: (GOOD)       0x00000000000000
+> Service access: (GOOD)
+>  > $hioFIO
+>  > $hostio0
+>  > $hostio1
+>  > cfg:u
+>  > fs:USER
+>  > gsp::Gpu
+>  > hid:USER
+>  > ndm:u
+>  > pxi:dev
+>  > APT:A
+>  > ac:u
+>  > act:u
+>  > am:app
+>  > boss:U
+>  > cam:u
+>  > cecd:u
+>  > dlp:FKCL
+>  > dlp:SRVR
+>  > dsp::DSP
+>  > frd:u
+>  > http:C
+>  > ir:USER
+>  > ldr:ro
+>  > mic:u
+>  > news:u
+>  > nfc:u
+>  > nim:aoc
+>  > nwm::UDS
+>  > ptm:u
+>  > qtm:u
+>  > soc:U
+>  > ssl:C
+>  > y2r:u
+> Reslimit category:      00
+> IoMapping:              0x1FF50000-0x1FF57FFF
+> IoMapping:              0x1FF70000-0x1FF77FFF
+> StaticMapping:          0x1F000000-0x1F5FFFFF:r
+> Kernel flags:           
+>  > Allow debug:         YES
+>  > Force debug:         NO
+>  > Allow non-alphanum:  NO
+>  > Shared page writing: NO
+>  > Privilege priority:  NO
+>  > Allow main() args:   NO
+>  > Shared device mem:   NO
+>  > Memory Type:         APPLICATION
+>  > Runnable on sleep:   NO
+>  > Special memory:      NO
+>  > Access Core 2:       YES
+> Handle table size:      0x200
+> Kernel release version: 2.51
+> Allowed systemcalls:    01, 02, 03, 06, 08, 09, 0A, 0B, 0C, 0F, 11, 13, 
+>                         14, 15, 16, 17, 18, 19, 1A, 1B, 1C, 1D, 1E, 1F, 
+>                         20, 21, 22, 23, 24, 25, 27, 28, 29, 2A, 2B, 2C, 
+>                         2D, 2E, 2F, 30, 31, 32, 35, 36, 37, 38, 39, 3A, 
+>                         3B, 3C, 3D
+> Allowed interrupts:     none
+> Arm9Capability:         none
+> Desc Version:           0x3
+> 
+> ExeFS:
+> Section name:           .code
+> Section offset:         0x00000200
+> Section size:           0x004b7240
+> Section hash: (GOOD)    1B35C03CBEEB4FFAD45F9BA344EE36F043424B780623DCBD51EAD688311A89F7
+> Section name:           icon
+> Section offset:         0x004b7600
+> Section size:           0x000036c0
+> Section hash: (GOOD)    FF156583A012C962475909B01DADEC5C356AFA634A36F4C80A19BC4817B15972
+> 
+> IVFC:
+> Header:                 IVFC
+> Id:                     00010000
+> Master hash size:       0x00000120
+> Header size:            0x0000005c
+> 
+> Level 0: (GOOD)
+>  Offset:            0x00000000 (Actual: 0x21325000)
+>  Size:              0x000084e0
+>  BlockSizeLog2:     0x0000000c (BlockSize: 0x00001000)
+> 
+> Level 1: (GOOD)
+>  Offset:            0x00009000 (Actual: 0x2132e000)
+>  Size:              0x00426480
+>  BlockSizeLog2:     0x0000000c (BlockSize: 0x00001000)
+> 
+> Level 2: (GOOD)
+>  Offset:            0x00430000 (Actual: 0x00001000)
+>  Size:              0x21323ec8
+>  BlockSizeLog2:     0x0000000c (BlockSize: 0x00001000)
+> 
+> RomFS:
+> Header size:            0x00000028
+> DirHashBucket offset:   0x00000028
+> DirHashBucket size:     0x00000994
+> DirEntryTable offset:   0x000009bc
+> DirEntryTable size:     0x00005a70
+> FileHashBucket offset:  0x0000642c
+> FileHashBucket size:    0x000100ac
+> FileEntryTable offset:  0x000164d8
+> FileEntryTable size:    0x0012296c
+> Data offset:            0x00138e50
+> error: makerom CIA build failed (exit 245):
+> [ID ERROR] Unique ID is out of range.
+> [EXHEADER ERROR] Failed to create ExHeader
+> [NCCH ERROR] Failed to build ExHeader
+> [NCCH ERROR] NCCH Build Process Failed
+> [RESULT] Failed to build NCCH (ret = -11)
+> 
+> CIA workflow stopped (exit 2).
+
