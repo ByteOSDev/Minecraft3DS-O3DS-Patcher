@@ -125,6 +125,8 @@ def build_pair(args: argparse.Namespace) -> tuple[Path, Path]:
         original_update_code = extract_original_update_code(ctrtool, args.update_cia, work)
         original_bytes = original_update_code.read_bytes()
         writes = parse_ips(merged_ips.read_bytes())
+        if not writes:
+            raise RuntimeError("The merged NuMC3DS package IPS contains no byte writes")
         final_update_code = work / "combined-update-code.bin"
         final_update_code.write_bytes(apply_ips(original_bytes, writes))
         if final_update_code.stat().st_size != original_update_code.stat().st_size:
